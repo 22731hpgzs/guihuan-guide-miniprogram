@@ -1,0 +1,279 @@
+/* app.wxss - 全局归环风格样式（v3 像素级校准版）
+   浅底 #F4F6FA · 白卡米金描边 #CFBD97 · 靛蓝紫→冰蓝渐变 #6951FF→#5AE6FF
+   深灰按钮 #424242 + 顶底米金描边 · 亮金 #E6D088 · 品牌深蓝 #1D2B9B */
+
+page {
+  background: #F4F6FA;
+  background-image: radial-gradient(circle at 88% 2%, rgba(105,81,255,0.06), transparent 46%),
+                    radial-gradient(circle at 8% 98%, rgba(90,230,255,0.06), transparent 42%);
+  color: #1F2240;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  font-size: 26rpx;
+  min-height: 100vh;
+}
+
+view, text, scroll-view, swiper, canvas, image, input, textarea { box-sizing: border-box; }
+image { display: block; }
+
+/* ===== 色值与卡片规范变量 ===== */
+/* 26. 卡片圆角/边框全局统一：所有页面卡片一律引用以下变量，禁止再硬编码 */
+page {
+  --color-primary: #6951FF;
+  --color-secondary: #5AE6FF;
+  --color-gold: #E6D088;
+  --color-goldline: #CFBD97;
+  --color-deep: #1F2240;
+  --color-title: #1F2240;
+  --color-text: #4A5568;
+  --color-caption: #66718B;
+  --bg-page: #F4F6FA;
+  --bg-card: #FFFFFF;
+  /* 卡片圆角：标准卡片 16rpx / 内部小块与输入框 12rpx / 标签徽章 8rpx */
+  --card-radius: 16rpx;
+  --card-radius-sm: 12rpx;
+  --card-radius-xs: 8rpx;
+  /* 卡片边框：粗细 1rpx + 米金描边统一色（CFBD97 与 CEBB95 为同色系，统一收敛为一个值） */
+  --card-border-width: 1rpx;
+  --card-border-color: #CFBD97;
+  --card-border: 1rpx solid #CFBD97;
+  /* 高亮态色 */
+  --hl-tap-bg: rgba(105, 81, 255, 0.08);
+  --hl-selected-border: rgba(105, 81, 255, 0.55);
+}
+
+/* ===== 卡片：白底 + 米金细描边 + 四角金线 ===== */
+.glass-panel {
+  background: #FFFFFF;
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  position: relative;
+  box-shadow: 0 6rpx 24rpx rgba(31,34,64,0.06);
+  /* 四角金线装饰 */
+  background-image: linear-gradient(#E6D088, #E6D088), linear-gradient(#E6D088, #E6D088),
+                    linear-gradient(#E6D088, #E6D088), linear-gradient(#E6D088, #E6D088);
+  background-size: 22rpx 2rpx, 2rpx 22rpx, 22rpx 2rpx, 2rpx 22rpx;
+  background-position: -1rpx -1rpx, -1rpx -1rpx, calc(100% + 1rpx) calc(100% + 1rpx), calc(100% + 1rpx) calc(100% + 1rpx);
+  background-repeat: no-repeat;
+}
+
+/* ===== 渐变胶囊按钮（靛蓝紫→蓝→冰蓝→青） ===== */
+.glass-btn-primary {
+  background: linear-gradient(90deg, #7D58FD 0%, #3FAAF0 35%, #2B9FE0 65%, #0ECBE6 100%);
+  border: none;
+  border-radius: 999rpx;
+  color: #FFFFFF;
+  font-size: 26rpx;
+  font-weight: 600;
+  padding: 20rpx 48rpx;
+  text-align: center;
+  box-shadow: 0 8rpx 24rpx rgba(61,104,236,0.28);
+  letter-spacing: 2rpx;
+}
+.glass-btn-primary:active { transform: scale(0.96); opacity: 0.9; }
+
+/* ===== 深灰主按钮（官网「查看更多」：深灰底 + 米金描边 + 两端渐变菱形） ===== */
+.glass-btn-dark {
+  background: linear-gradient(180deg, #4A4A4A 0%, #383838 100%);
+  border: 1rpx solid #CEBB95;
+  border-radius: 999rpx;
+  color: #FFFFFF;
+  font-size: 26rpx;
+  font-weight: 600;
+  padding: 18rpx 44rpx;
+  text-align: center;
+  position: relative;
+  letter-spacing: 2rpx;
+  box-shadow: 0 6rpx 20rpx rgba(31,34,64,0.25);
+}
+.glass-btn-dark::before, .glass-btn-dark::after {
+  content: '';
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 16rpx; height: 16rpx; border-radius: 4rpx;
+}
+.glass-btn-dark::before {
+  left: 18rpx;
+  background: linear-gradient(135deg, #866DFF 0%, #68CDFF 100%);
+  transform: translateY(-50%) rotate(45deg);
+}
+.glass-btn-dark::after {
+  right: 18rpx;
+  background: linear-gradient(135deg, #DAC8A0 0%, #DFCCA4 100%);
+  transform: translateY(-50%) rotate(45deg);
+}
+.glass-btn-dark:active { transform: scale(0.96); opacity: 0.9; }
+
+.glass-btn-secondary {
+  background: #FFFFFF;
+  border: 1rpx solid #CFBD97;
+  border-radius: 999rpx;
+  color: #4A5568;
+  font-size: 26rpx;
+  padding: 18rpx 44rpx;
+  text-align: center;
+}
+.glass-btn-secondary:active { transform: scale(0.96); opacity: 0.8; }
+
+/* ===== 归环返回按钮：深灰圆底 + 米金双环 + 白箭头 + 靛蓝/冰蓝小点 ===== */
+.gh-back {
+  width: 76rpx; height: 76rpx; border-radius: 50%;
+  background: #484847;
+  position: relative;
+  box-shadow: 0 4rpx 14rpx rgba(31,34,64,0.3);
+}
+.gh-back::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 2rpx solid #CEBB95;
+}
+.gh-back::after {
+  content: '';
+  position: absolute; inset: 6rpx;
+  border-radius: 50%;
+  border: 1rpx solid #D4C29B;
+  background:
+    radial-gradient(circle at 78% 78%, #8375FF 0 4rpx, transparent 4.5rpx),
+    radial-gradient(circle at 72% 26%, #75A2FF 0 3.5rpx, transparent 4rpx);
+}
+.gh-back .gh-back-arrow {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: #FFFFFF; font-size: 40rpx; font-weight: 600;
+  padding-bottom: 4rpx;
+}
+
+/* ===== 通用按压反馈（hover-class） ===== */
+.press-scale {
+  transform: scale(0.96);
+  opacity: 0.85;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+/* ===== 27. 选中/点击高亮全局统一类（各页面禁止再自定义高亮样式） ===== */
+/* 点击高亮：缩放 + 降透明（卡片/大按钮用，press-scale 的语义化别名，二者等价） */
+.hl-tap {
+  transform: scale(0.96);
+  opacity: 0.85;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+/* 点击高亮（列表项软反馈）：不缩放，仅背景微暗，适合长列表 item 防抖动 */
+.hl-tap-item {
+  background-color: rgba(31, 34, 64, 0.045);
+  transition: background-color 0.12s ease;
+}
+/* 选中态：品牌色描边 + 浅紫底 + 主色文字（筛选 chip / tab / 列表项选中统一使用） */
+.hl-selected {
+  background: var(--hl-tap-bg);
+  border: var(--card-border-width) solid var(--hl-selected-border) !important;
+  color: var(--color-primary) !important;
+  font-weight: 600;
+}
+
+/* ===== 遮罩 ===== */
+.glass-mask {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(20,22,40,0.6);
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===== 文字 ===== */
+.text-title { color: #1F2240; font-weight: 700; }
+.text-primary { color: #6951FF; }
+.text-secondary { color: #5A6CD6; }
+.text-caption { color: #66718B; font-size: 22rpx; }
+.text-danger { color: #E05252; }
+
+/* ===== 标签 ===== */
+.glass-tag {
+  display: inline-block;
+  font-size: 20rpx;
+  color: #6951FF;
+  background: rgba(105,81,255,0.08);
+  border: 1rpx solid rgba(105,81,255,0.3);
+  border-radius: 20rpx;
+  padding: 4rpx 16rpx;
+  margin-right: 12rpx;
+}
+
+/* ===== 布局 ===== */
+.flex-row { display: flex; flex-direction: row; align-items: center; }
+.flex-col { display: flex; flex-direction: column; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.flex-center { display: flex; align-items: center; justify-content: center; }
+.flex-1 { flex: 1; }
+
+/* ===== 省略 ===== */
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ellipsis-2 { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* ===== 安全区 ===== */
+.safe-bottom { padding-bottom: constant(safe-area-inset-bottom); padding-bottom: env(safe-area-inset-bottom); }
+.safe-top { padding-top: constant(safe-area-inset-top); padding-top: env(safe-area-inset-top); }
+
+/* ===== 版权 ===== */
+.glass-copyright {
+  font-size: 20rpx;
+  color: #707B92;
+  text-align: center;
+  padding: 20rpx 24rpx;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+/* ===== 卡片按压 ===== */
+.hover-lift:active {
+  transform: translateY(-4rpx);
+  box-shadow: 0 16rpx 48rpx rgba(31,34,64,0.12);
+}
+
+/* ===== 骨架屏 ===== */
+.skeleton {
+  background: linear-gradient(90deg, rgba(31,34,64,0.05) 25%, rgba(105,81,255,0.1) 50%, rgba(31,34,64,0.05) 75%);
+  background-size: 200% 100%;
+  animation: skeletonScan 1.5s ease-in-out infinite;
+  border-radius: 8rpx;
+}
+@keyframes skeletonScan {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ===== 淡入 ===== */
+.fade-in { animation: fadeIn 0.4s ease-in; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ===== 共享入场动画（index/role/role-detail 页统一引用，避免各页重复定义） ===== */
+.fade-up { animation: fadeUp 0.55s cubic-bezier(0.22, 0.8, 0.36, 1) both; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(28rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 选中 iCON 呼吸光晕（index/role 页统一引用） */
+.hex-item.active .hex-portrait {
+  animation: hexGlow 2.2s ease-in-out infinite;
+}
+@keyframes hexGlow {
+  0%, 100% { box-shadow: 0 0 16rpx rgba(105,81,255,0.35); }
+  50% { box-shadow: 0 0 34rpx rgba(105,81,255,0.7); }
+}
+
+/* ===== 归环章节标题（英文渐变 + 中文深色 + 金线分隔） ===== */
+.gh-section-title { display: flex; align-items: center; gap: 14rpx; margin-bottom: 20rpx; }
+.gh-section-title::before {
+  content: '';
+  width: 6rpx; height: 28rpx; border-radius: 3rpx;
+  background: linear-gradient(180deg, #6951FF 0%, #5AE6FF 100%);
+  box-shadow: 0 0 10rpx rgba(105,81,255,0.35);
+}
+.gh-section-title-text { font-size: 32rpx; font-weight: 700; color: #1F2240; letter-spacing: 1rpx; }
+.gh-section-title-en {
+  font-size: 20rpx; font-weight: 600; letter-spacing: 3rpx;
+  background: linear-gradient(90deg, #6951FF, #5AE6FF);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

@@ -1,0 +1,320 @@
+/**
+ * 云函数：login
+ * 功能：静默登录创建/更新用户openid记录，获取全局配置
+ * 归环攻略组小程序
+ */
+const cloud = require('wx-server-sdk')
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
+const db = cloud.database()
+const _ = db.command
+
+exports.main = async (event, context) => {
+  const { OPENID } = cloud.getWXContext()
+
+  try {
+    // 静默登录：根据code换取openid（云开发中OPENID可直接获取）
+    if (event.code || event.action === 'login' || !event.action) {
+      // 查询用户是否已存在
+      const userRes = await db.collection('users').where({ openid: OPENID }).get()
+
+      if (userRes.data.length === 0) {
+        // 新用户创建记录
+        await db.collection('users').add({
+          data: {
+            openid: OPENID,
+            nickName: '',
+            avatarUrl: '',
+            createTime: db.serverDate(),
+            lastLoginTime: db.serverDate(),
+            loginCount: 1,
+            isGray: false,
+            metadata: { isGray: false }
+          }
+        })
+      } else {
+        // 老用户更新登录信息
+        await db.collection('users').where({ openid: OPENID }).update({
+          data: {
+            lastLoginTime: db.serverDate(),
+            loginCount: _.inc(1)
+          }
+        })
+      }
+
+      return {
+        code: 0,
+        msg: 'ok',
+        data: { openid: OPENID }
+      }
+    }
+
+    // 获取全局配置
+    if (event.action === 'getConfig') {
+      const configRes = await db.collection('config').limit(1).get()
+      let config = {}
+      if (configRes.data.length > 0) {
+        config = configRes.data[0]
+        // 移除敏感字段
+        delete config._id
+        delete config.adminOpenidList
+      }
+      return { code: 0, data: config }
+    }
+
+    // 获取Banner列表
+    if (event.action === 'getBanners') {
+      const res = await db.collection('banners')
+        .where({ status: 'published' })
+        .orderBy('sort', 'asc')
+        .limit(10)
+        .get()
+      return { code: 0, data: res.data }
+    }
+
+    // 获取首页聚合数据（任务29：角色 upPool + 官方热点资讯）
+    if (event.action === 'getHomeData') {
+      // 已公开角色（颂灵者情报），按稀有度倒序
+      const charRes = await db.collection('characters')
+        .where({ status: 'published' })
+        .orderBy('rarity', 'desc')
+        .limit(10)
+        .get()
+        .catch(() => ({ data: [] }))
+      // 官方热点资讯，按 sort/时间倒序
+      const newsRes = await db.collection('news')
+        .where({ status: 'published' })
+        .orderBy('sort', 'asc')
+        .orderBy('publishTime', 'desc')
+        .limit(10)
+        .get()
+        .catch(() => ({ data: [] }))
+      return {
+        code: 0,
+        data: {
+          upPool: charRes.data,
+          hotNews: newsRes.data
+        }
+      }
+    }
+
+    // 获取使灵列表（任务29：使灵数据已迁移至 spirits 集合）
+    if (event.action === 'getSpirits') {
+      const res = await db.collection('spirits')
+        .where({ status: 'published' })
+        .limit(100)
+        .get()
+        .catch(() => ({ data: [] }))
+      return { code: 0, data: res.data }
+    }
+
+    // 获取资讯列表（任务29：资讯数据已迁移至 news 集合）
+    if (event.action === 'getNews') {
+      const res = await db.collection('news')
+        .where({ status: 'published' })
+        .orderBy('sort', 'asc')
+        .orderBy('publishTime', 'desc')
+        .limit(event.pageSize || 20)
+        .get()
+        .catch(() => ({ data: [] }))
+      return { code: 0, data: res.data }
+    }
+
+    // 获取攻略列表
+    if (event.action === 'getArticles') {
+      const page = event.page || 1
+      const pageSize = event.pageSize || 10
+      const where = { status: 'published' }
+      if (event.category) where.category = event.category
+      if (event.sort === 'featured') where.isFeatured = true
+
+      let query = db.collection('articles').where(where)
+      if (event.sort === 'latest') {
+        query = query.orderBy('publishTime', 'desc')
+      } else {
+        query = query.orderBy('isFeatured', 'desc').orderBy('publishTime', 'desc')
+      }
+      const res = await query.skip((page - 1) * pageSize).limit(pageSize).get()
+      return { code: 0, data: { list: res.data } }
+    }
+
+    // 获取攻略详情
+    if (event.action === 'getArticleDetail') {
+      const res = await db.collection('articles').doc(event.id).get()
+        .catch(() => ({ data: null }))
+      if (!res.data) return { code: 404, msg: '文章不存在' }
+
+      // 增加浏览量（真实用户行为）
+      await db.collection('articles').doc(event.id).update({
+        data: { viewCount: _.inc(1) }
+      }).catch(() => {})
+
+      // 查询当前用户是否已点赞（真实点赞状态）
+      let liked = false
+      const likeRes = await db.collection('article_likes')
+        .where({ openid: OPENID, articleId: event.id })
+        .get().catch(() => ({ data: [] }))
+      liked = likeRes.data.length > 0
+
+      // 查询关联攻略
+      let relatedArticles = []
+      if (res.data.characterId) {
+        const relatedRes = await db.collection('articles')
+          .where({ characterId: res.data.characterId, _id: _.neq(event.id), status: 'published' })
+          .limit(5)
+          .get()
+        relatedArticles = relatedRes.data
+      }
+      return {
+        code: 0,
+        data: {
+          article: res.data,
+          liked: liked,
+          relatedArticles: relatedArticles
+        }
+      }
+    }
+
+    // 点赞/取消点赞攻略（每个用户对每篇文章仅一次，数据完全真实）
+    if (event.action === 'toggleArticleLike') {
+      const likeRes = await db.collection('article_likes')
+        .where({ openid: OPENID, articleId: event.id })
+        .get().catch(() => ({ data: [] }))
+
+      if (likeRes.data.length > 0) {
+        // 已点赞 → 取消
+        await db.collection('article_likes').doc(likeRes.data[0]._id).remove()
+        await db.collection('articles').doc(event.id).update({
+          data: { likeCount: _.inc(-1) }
+        }).catch(() => {})
+        return { code: 0, data: { liked: false } }
+      } else {
+        // 未点赞 → 点赞
+        await db.collection('article_likes').add({
+          data: {
+            openid: OPENID,
+            articleId: event.id,
+            createTime: db.serverDate()
+          }
+        })
+        await db.collection('articles').doc(event.id).update({
+          data: { likeCount: _.inc(1) }
+        }).catch(() => {})
+        return { code: 0, data: { liked: true } }
+      }
+    }
+
+    // 获取角色列表
+    if (event.action === 'getCharacters') {
+      const res = await db.collection('characters')
+        .where({ status: 'published' })
+        .orderBy('rarity', 'desc')
+        .limit(100)
+        .get()
+      return { code: 0, data: res.data }
+    }
+
+    // 获取角色详情
+    if (event.action === 'getCharacterDetail') {
+      const res = await db.collection('characters').doc(event.id).get()
+        .catch(() => ({ data: null }))
+      if (!res.data) return { code: 404, msg: '角色不存在' }
+      let relatedArticles = []
+      const relatedRes = await db.collection('articles')
+        .where({ characterId: event.id, status: 'published' })
+        .limit(10)
+        .get()
+      relatedArticles = relatedRes.data
+      return { code: 0, data: { character: res.data, relatedArticles } }
+    }
+
+    // 获取PV列表
+    if (event.action === 'getPVs') {
+      const res = await db.collection('pvs')
+        .where({ status: 'published' })
+        .orderBy('publishTime', 'desc')
+        .limit(50)
+        .get()
+      return { code: 0, data: res.data }
+    }
+
+    // 获取地图区域列表
+    if (event.action === 'getMapRegions') {
+      const version = event.version
+      const where = { status: 'published' }
+      if (version) where.version = version
+      const res = await db.collection('map_regions').where(where).get()
+      return { code: 0, data: res.data }
+    }
+
+    // 获取地图图层列表
+    if (event.action === 'getMapLayers') {
+      const res = await db.collection('map_layers').get()
+      return { code: 0, data: res.data }
+    }
+
+    // Wiki热门词条
+    if (event.action === 'getWikiHot') {
+      const collections = ['wiki_items', 'wiki_quests', 'wiki_npcs', 'wiki_monsters', 'wiki_achievements']
+      const typeMap = ['item', 'quest', 'npc', 'monster', 'achievement']
+      let allEntries = []
+      for (let i = 0; i < collections.length; i++) {
+        try {
+          const res = await db.collection(collections[i])
+            .where({ status: 'published' })
+            .orderBy('viewCount', 'desc')
+            .limit(event.pageSize || 10)
+            .get()
+          res.data.forEach(item => {
+            allEntries.push({ ...item, type: typeMap[i] })
+          })
+        } catch (e) { /* 集合可能不存在 */ }
+      }
+      allEntries.sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
+      return { code: 0, data: allEntries.slice(0, event.pageSize || 10) }
+    }
+
+    // Wiki各库数量
+    if (event.action === 'getWikiCounts') {
+      const collections = ['wiki_items', 'wiki_quests', 'wiki_npcs', 'wiki_monsters', 'wiki_achievements']
+      const keys = ['item', 'quest', 'npc', 'monster', 'achievement']
+      const counts = {}
+      for (let i = 0; i < collections.length; i++) {
+        try {
+          const res = await db.collection(collections[i]).where({ status: 'published' }).count()
+          counts[keys[i]] = res.total
+        } catch (e) { counts[keys[i]] = 0 }
+      }
+      return { code: 0, data: counts }
+    }
+
+    // Wiki词条详情
+    if (event.action === 'getWikiDetail') {
+      const collectionMap = {
+        item: 'wiki_items', quest: 'wiki_quests', npc: 'wiki_npcs',
+        monster: 'wiki_monsters', achievement: 'wiki_achievements'
+      }
+      const colName = collectionMap[event.type]
+      if (!colName) return { code: 400, msg: '无效的词条类型' }
+      const res = await db.collection(colName).doc(event.id).get().catch(() => ({ data: null }))
+      if (!res.data) return { code: 404, msg: '词条不存在' }
+      // 增加浏览量
+      await db.collection(colName).doc(event.id).update({
+        data: { viewCount: _.inc(1) }
+      }).catch(() => {})
+      // 关联词条
+      let related = []
+      if (res.data.relatedIds && res.data.relatedIds.length > 0) {
+        const relRes = await db.collection(colName)
+          .where({ _id: _.in(res.data.relatedIds.slice(0, 10)) })
+          .get()
+        related = relRes.data.map(r => ({ ...r, type: event.type }))
+      }
+      return { code: 0, data: { entry: res.data, related } }
+    }
+
+    return { code: 400, msg: '未知操作' }
+  } catch (err) {
+    console.error('[login] 云函数错误', err)
+    return { code: 500, msg: '服务器内部错误', error: err.message }
+  }
+}

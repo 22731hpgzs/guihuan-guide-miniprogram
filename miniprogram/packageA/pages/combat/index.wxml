@@ -1,0 +1,220 @@
+<!--packageA/pages/combat/index.wxml - 三、战斗养成工具-->
+<view class="page">
+  <!-- 液态玻璃自定义导航栏（标题由下方标题区承担，此处仅返回） -->
+  <nav-bar></nav-bar>
+
+  <!-- 顶部标题区 -->
+  <view class="combat-header">
+    <text class="combat-title">战斗养成工具</text>
+    <text class="combat-sub">仅收录官方确认信息 · 每条数据标注来源</text>
+  </view>
+
+  <!-- 子模块 Tab -->
+  <view class="combat-tabs glass-panel">
+    <view class="combat-tab {{activeTab===item.key?'active':''}}" wx:for="{{tabs}}" wx:key="key" bindtap="switchTab" data-tab="{{item.key}}">
+      <text>{{item.name}}</text>
+    </view>
+  </view>
+
+  <!-- 搜索与流派筛选（配队参考 Tab 无流派筛选，仅搜索） -->
+  <view class="combat-toolbar" wx:if="{{activeTab!=='team'}}">
+    <view class="search-bar">
+      <view class="search-input glass-panel">
+        <text class="search-icon">🔍</text>
+        <input class="search-field" placeholder="搜索关键词" placeholder-style="color:#6E7A94" value="{{keyword}}" bindinput="onSearch" confirm-type="search" />
+        <text class="search-clear" wx:if="{{keyword}}" bindtap="clearSearch">✕</text>
+      </view>
+    </view>
+    <view class="school-chips">
+      <view class="school-chip {{schoolFilter===''?'on':''}}" bindtap="setSchool" data-key="">全部流派</view>
+      <view class="school-chip chip-assault {{schoolFilter==='assault'?'on':''}}" bindtap="setSchool" data-key="assault">强攻</view>
+      <view class="school-chip chip-pursuit {{schoolFilter==='pursuit'?'on':''}}" bindtap="setSchool" data-key="pursuit">追击</view>
+      <view class="school-chip chip-heal {{schoolFilter==='heal'?'on':''}}" bindtap="setSchool" data-key="heal">灵愈</view>
+    </view>
+    <!-- 联动筛选提示：万相卡按角色筛选中 -->
+    <view class="link-filter-tag" wx:if="{{activeTab==='card' && cardCharFilter}}">
+      <text>已按角色筛选：{{cardCharFilterName}}</text>
+      <text class="link-filter-clear" bindtap="clearCardCharFilter">清除 ✕</text>
+    </view>
+  </view>
+
+  <!-- ============ Tab 1：角色与使灵资料库 ============ -->
+  <block wx:if="{{activeTab==='char'}}">
+    <!-- 官方流派切换机制说明 -->
+    <view class="rule-card glass-panel">
+      <text class="rule-title">官方机制 · 定位切换</text>
+      <text class="rule-desc">官方设定：同一角色可通过「天赋 + 万相卡」切换流派定位。每位角色条目将展示切换前后的定位差异对比。</text>
+      <view class="rule-source">来源：官方战斗养成体系说明</view>
+    </view>
+
+    <!-- 角色列表 -->
+    <view class="char-item glass-panel" wx:for="{{charList}}" wx:key="_id">
+      <view class="char-head">
+        <image class="char-icon" src="{{item.icon}}" mode="aspectFill" lazy-load></image>
+        <view class="char-basic">
+          <view class="char-name-row">
+            <text class="char-name">{{item.name}}</text>
+            <text class="char-school-tag tag-{{item.school}}">{{schoolMap[item.school].name}} · {{schoolMap[item.school].role}}</text>
+          </view>
+          <text class="char-spirit">使灵：{{item.spiritName}}</text>
+        </view>
+      </view>
+      <text class="char-desc">{{item.desc}}</text>
+      <text class="char-bg" wx:if="{{item.background}}">{{item.background}}</text>
+
+      <!-- 定位切换差异对比（官方设定：天赋+万相卡切换定位） -->
+      <view class="pos-compare" wx:if="{{item.positions && item.positions.length>0}}">
+        <text class="pos-compare-title">定位切换对比</text>
+        <view class="pos-row" wx:for="{{item.positions}}" wx:for-item="pos" wx:key="school">
+          <text class="pos-school tag-{{pos.school}}">{{schoolMap[pos.school].name}}</text>
+          <text class="pos-text">{{pos.position}}</text>
+          <text class="pos-via">切换方式：{{pos.via}}</text>
+        </view>
+      </view>
+
+      <!-- 双向联动入口 -->
+      <view class="char-links">
+        <view class="link-btn" bindtap="goCharCards" data-id="{{item._id}}" data-name="{{item.name}}">适配万相卡 ›</view>
+        <view class="link-btn" bindtap="goCharTalents" data-name="{{item.name}}">天赋路线 ›</view>
+      </view>
+      <view class="item-source">来源：{{item.source}}</view>
+    </view>
+
+    <view class="empty-tip" wx:if="{{charList.length===0}}">
+      <text class="empty-icon">⚔️</text>
+      <text class="empty-text">角色资料整理中</text>
+      <text class="empty-sub">仅收录官方明确公布的信息，未经确认的内容不会展示</text>
+    </view>
+  </block>
+
+  <!-- ============ Tab 2：队伍流派搭配参考 ============ -->
+  <block wx:if="{{activeTab==='team'}}">
+    <!-- 官方组队规则 -->
+    <view class="rule-card glass-panel">
+      <text class="rule-title">官方规则 · 三人小队</text>
+      <text class="rule-desc">官方组队规则：三人小队、三流派互补。以下为三类流派的职能定位。</text>
+      <view class="rule-source">来源：官方战斗体系说明</view>
+    </view>
+
+    <!-- 三流派职能卡 -->
+    <view class="school-role-grid">
+      <view class="school-role-card glass-panel" wx:for="{{schools}}" wx:key="key">
+        <text class="school-role-name name-{{item.key}}">{{item.name}}</text>
+        <text class="school-role-pos">{{item.role}}</text>
+        <text class="school-role-desc">{{item.desc}}</text>
+      </view>
+    </view>
+
+    <!-- 标准配队框架（示例配队方案列表） -->
+    <view class="section-title combat-section-title">示例配队方案</view>
+    <view class="comp-item glass-panel" wx:for="{{compList}}" wx:key="_id">
+      <view class="comp-name-row">
+        <text class="comp-name">{{item.name}}</text>
+        <text class="comp-formation">{{item.formation}}</text>
+      </view>
+      <view class="comp-slots">
+        <view class="comp-slot" wx:for="{{item.slots}}" wx:for-item="slot" wx:key="school">
+          <text class="comp-slot-school tag-{{slot.school}}">{{schoolMap[slot.school].name}}</text>
+          <text class="comp-slot-role">{{slot.role}}</text>
+          <text class="comp-slot-member" bindtap="goCompChar" data-name="{{slot.memberName}}">{{slot.memberName || '待填充'}}</text>
+        </view>
+      </view>
+      <text class="comp-note" wx:if="{{item.note}}">{{item.note}}</text>
+      <view class="item-source">来源：{{item.source}}</view>
+    </view>
+    <view class="empty-tip" wx:if="{{compList.length===0}}">
+      <text class="empty-icon">🛡️</text>
+      <text class="empty-text">示例配队整理中</text>
+      <text class="empty-sub">将依据官方公布的三人小队规则提供示例配队方案</text>
+    </view>
+  </block>
+
+  <!-- ============ Tab 3：万相卡图鉴 ============ -->
+  <block wx:if="{{activeTab==='card'}}">
+    <!-- 官方装备规则 -->
+    <view class="rule-card glass-panel">
+      <text class="rule-title">官方规则 · 万相卡</text>
+      <text class="rule-desc">官方分类：属性类 / 效果类；装备规则：单角色限装 6 张。万相卡同时是流派定位切换的组成要素。</text>
+      <view class="rule-source">来源：{{cardRule.source}}</view>
+    </view>
+
+    <!-- 卡片列表 -->
+    <view class="card-item glass-panel" wx:for="{{cardList}}" wx:key="_id">
+      <view class="card-head">
+        <image class="card-icon" src="{{item.icon}}" mode="aspectFill" lazy-load></image>
+        <view class="card-basic">
+          <view class="card-name-row">
+            <text class="card-name">{{item.name}}</text>
+            <text class="card-rarity">{{item.rarity}}★</text>
+            <text class="card-type-tag {{item.type==='attr'?'type-attr':'type-effect'}}">{{item.type==='attr'?'属性类':'效果类'}}</text>
+          </view>
+          <text class="card-effect">{{item.effect}}</text>
+        </view>
+      </view>
+      <view class="card-school-role" wx:if="{{item.schoolRole}}">
+        <text class="card-school-role-label">流派切换作用：</text>
+        <text>{{item.schoolRole}}</text>
+      </view>
+      <!-- 双向联动：适配角色 -->
+      <view class="card-links">
+        <text class="card-links-label">适配角色：</text>
+        <text class="card-link-chip" wx:for="{{item.characters}}" wx:for-item="ch" wx:key="id" bindtap="goCardChar" data-name="{{ch.name}}">{{ch.name}}</text>
+      </view>
+      <view class="card-equip-rule">装备规则：{{item.equipRule}}</view>
+      <view class="item-source">来源：{{item.source}}</view>
+    </view>
+    <view class="empty-tip" wx:if="{{cardList.length===0}}">
+      <text class="empty-icon">🃏</text>
+      <text class="empty-text">万相卡图鉴整理中</text>
+      <text class="empty-sub">仅收录官方已公开的万相卡，支持按流派或角色筛选查询</text>
+    </view>
+  </block>
+
+  <!-- ============ Tab 4：时之树天赋 ============ -->
+  <block wx:if="{{activeTab==='talent'}}">
+    <!-- 官方系统说明 -->
+    <view class="rule-card glass-panel">
+      <text class="rule-title">官方系统 · 时之树</text>
+      <text class="rule-desc">官方养成系统「时之树天赋树」：以树状结构展示天赋分支与等级提升规则，不同天赋路线对应不同流派方向，含前置解锁条件。</text>
+      <view class="rule-source">来源：官方养成体系说明</view>
+    </view>
+
+    <!-- 天赋分支（树状结构） -->
+    <view class="talent-branch glass-panel" wx:for="{{talentList}}" wx:key="_id">
+      <view class="branch-head">
+        <text class="branch-name">{{item.name}}</text>
+        <view class="branch-school" bindtap="goTalentChar" data-school="{{item.schoolKey || ''}}">
+          <text class="tag-{{item.schoolKey}}">{{item.school}}</text>
+          <text class="branch-school-link">查看同流派角色 ›</text>
+        </view>
+      </view>
+      <!-- 树状节点 -->
+      <view class="talent-tree">
+        <view class="talent-node" wx:for="{{item.nodes}}" wx:for-item="node" wx:key="level">
+          <view class="node-dot"></view>
+          <view class="node-body">
+            <view class="node-title-row">
+              <text class="node-level">Lv.{{node.level}}</text>
+              <text class="node-name">{{node.name}}</text>
+            </view>
+            <text class="node-effect">{{node.effect}}</text>
+            <text class="node-require" wx:if="{{node.require}}">前置条件：{{node.require}}</text>
+          </view>
+        </view>
+      </view>
+      <!-- 双向联动：对应角色 -->
+      <view class="card-links" wx:if="{{item.characters && item.characters.length>0}}">
+        <text class="card-links-label">对应角色：</text>
+        <text class="card-link-chip" wx:for="{{item.characters}}" wx:for-item="ch" wx:key="id" bindtap="goCardChar" data-name="{{ch.name}}">{{ch.name}}</text>
+      </view>
+      <view class="item-source">来源：{{item.source}}</view>
+    </view>
+    <view class="empty-tip" wx:if="{{talentList.length===0}}">
+      <text class="empty-icon">🌳</text>
+      <text class="empty-text">天赋分支整理中</text>
+      <text class="empty-sub">仅收录官方已公布的天赋分支与解锁规则</text>
+    </view>
+  </block>
+
+  <view class="glass-copyright">{{copyright}}</view>
+</view>

@@ -1,0 +1,9 @@
+{
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "light",
+  "usingComponents": {
+    "status-view": "/components/status-view/status-view",
+    "privacy-popup": "/components/privacy-popup/index"
+  }
+}

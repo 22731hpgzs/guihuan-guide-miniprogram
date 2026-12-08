@@ -1,0 +1,10 @@
+{
+  "name": "marker-import",
+  "version": "1.0.0",
+  "description": "CSV全量/增量导入地图点位",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  },
+  "engines": { "node": "16.x" }
+}

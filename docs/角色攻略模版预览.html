@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《归环》角色攻略模版 · 手机端预览</title>
+<style>
+  :root{
+    --brand:#6951FF; --brand-light:rgba(105,81,255,.12);
+    --cyan:#5AE6FF; --bg:#F4F6FA; --card:#FFFFFF;
+    --text:#2B3040; --sub:#8A93A6; --line:#EAEDF3;
+    --placeholder:#EEF1F7;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:#E4E8F0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;justify-content:center;align-items:flex-start;gap:32px;padding:32px 16px;flex-wrap:wrap}
+  /* ===== 手机壳 ===== */
+  .phone{width:375px;background:var(--bg);border-radius:36px;overflow:hidden;
+    box-shadow:0 24px 64px rgba(31,34,64,.18),0 4px 16px rgba(31,34,64,.10);
+    height:780px;display:flex;flex-direction:column;position:relative}
+  .phone .screen{flex:1;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth;position:relative}
+  .phone .screen::-webkit-scrollbar{width:0}
+  .side-note{max-width:300px;font-size:13px;color:#5A6274;line-height:1.9}
+  .side-note h3{color:var(--brand);font-size:15px;margin:18px 0 6px}
+  .side-note h3:first-child{margin-top:0}
+  .side-note code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12px;color:var(--brand)}
+
+  /* ===== 玻璃导航栏 ===== */
+  .nav{position:sticky;top:0;z-index:900;height:88px;display:flex;align-items:flex-end;padding:0 60px 10px 16px;
+    background:rgba(255,255,255,.72);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+    border-bottom:1px solid rgba(255,255,255,.6);box-shadow:0 1px 0 rgba(31,34,64,.04)}
+  .nav .back{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.9);
+    display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--brand);margin-right:10px}
+  .nav .title{font-size:16px;font-weight:600;color:var(--text)}
+  .nav .capsule{position:absolute;right:12px;top:46px;width:88px;height:32px;border-radius:16px;
+    background:rgba(255,255,255,.8);border:1px solid rgba(31,34,64,.08)}
+
+  /* ===== 模块1 基础信息 ===== */
+  .hero{position:relative;margin-top:-88px;padding-top:88px}
+  .hero-img{height:400px;background:linear-gradient(160deg,#3A3F5C 0%,#5A5480 45%,#8A7AC0 100%);
+    position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .hero-img .ph-label{color:rgba(255,255,255,.85);font-size:13px;text-align:center;line-height:1.8;
+    border:1px dashed rgba(255,255,255,.5);border-radius:12px;padding:14px 20px;background:rgba(255,255,255,.08)}
+  .hero-img .ph-label b{display:block;font-size:15px}
+  .hero-img::after{content:'';position:absolute;left:0;right:0;bottom:0;height:120px;
+    background:linear-gradient(180deg,rgba(244,246,250,0),var(--bg))}
+  .info-card{margin:-70px 12px 0;position:relative;z-index:2;background:var(--card);border-radius:16px;
+    padding:16px;box-shadow:0 8rpx 24px rgba(31,34,64,.08)}
+  .info-top{display:flex;justify-content:space-between;align-items:baseline}
+  .info-name{font-size:22px;font-weight:700;color:var(--text)}
+  .info-rarity{color:#F5A623;font-size:14px;letter-spacing:2px}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .tag{font-size:11px;padding:3px 10px;border-radius:20px;background:var(--brand-light);color:var(--brand)}
+  .tag.el{background:rgba(90,230,255,.14);color:#1FA8C5}
+  .tag.wpn{background:#F0F2F8;color:#5A6274}
+  .spirit{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin-bottom:8px}
+  .spirit .sp-ico{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#FFD98A,#F5A623);
+    display:flex;align-items:center;justify-content:center;font-size:13px}
+  .tagline{font-size:14px;color:var(--text);background:var(--brand-light);border-radius:10px;padding:10px 12px;line-height:1.6}
+  .tagline em{font-style:normal;font-size:11px;color:var(--brand);margin-right:6px}
+  .fold-toggle{font-size:12px;color:var(--sub);text-align:center;padding:8px 0 2px}
+  .fold-toggle::before{content:'▸ '}
+  .bg-story{font-size:12px;color:var(--sub);line-height:1.8;padding:4px 12px 0;display:none}
+  .bg-story.open{display:block}
+
+  /* ===== 吸顶标签栏 ===== */
+  .tabs{position:sticky;top:88px;z-index:800;background:rgba(255,255,255,.88);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    display:flex;padding:0 8px;box-shadow:0 2px 8px rgba(31,34,64,.05)}
+  .tabs a{flex:1;text-align:center;font-size:13px;color:var(--sub);text-decoration:none;
+    padding:12px 0 10px;border-bottom:3px solid transparent;transition:none}
+  .tabs a.on{color:var(--brand);font-weight:600;border-bottom-color:var(--brand)}
+
+  /* ===== 通用模块 ===== */
+  section{padding:14px 12px 6px;scroll-margin-top:150px}
+  .sec-title{font-size:16px;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .sec-title .bar{width:6px;height:18px;border-radius:3px;background:linear-gradient(180deg,var(--brand),var(--cyan))}
+
+  /* 手风琴 */
+  .acc{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:10px;box-shadow:0 2px 8px rgba(31,34,64,.05)}
+  .acc-head{display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer}
+  .acc-head .ico{width:38px;height:38px;border-radius:10px;background:var(--placeholder);flex:none;
+    display:flex;align-items:center;justify-content:center;font-size:16px}
+  .acc-head .nm{font-size:14px;font-weight:600;color:var(--text)}
+  .acc-head .tp{font-size:10px;color:var(--brand);background:var(--brand-light);border-radius:8px;padding:1px 7px;margin-left:6px}
+  .acc-head .br{font-size:11px;color:var(--sub);margin-left:auto;max-width:110px;text-align:right}
+  .acc-head .arrow{color:var(--sub);font-size:12px;transition:transform .25s}
+  .acc.open .acc-head .arrow{transform:rotate(90deg)}
+  .acc-body{max-height:0;overflow:hidden;transition:max-height .25s ease}
+  .acc.open .acc-body{max-height:900px}
+  .acc-inner{padding:0 14px 14px;border-top:1px solid var(--line)}
+  .desc p{font-size:13px;color:#4A5568;line-height:1.9;margin-top:10px}
+  .desc b{color:var(--brand);font-weight:600}
+  .mech{background:#F7F8FC;border-radius:10px;padding:10px 12px;margin-top:10px}
+  .mech .m-t{font-size:12px;font-weight:600;color:var(--text);margin-bottom:4px}
+  .mech .m-x{font-size:12px;color:var(--sub);line-height:1.7}
+  .ratio-table{margin-top:10px;overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+  .ratio-table table{border-collapse:collapse;font-size:11px;white-space:nowrap}
+  .ratio-table th,.ratio-table td{padding:6px 12px;text-align:center;border-bottom:1px solid var(--line);color:#4A5568}
+  .ratio-table th{background:var(--placeholder);color:var(--sub);font-weight:600}
+  .ratio-table td:first-child{background:var(--placeholder);font-weight:600}
+  .acc .conclusion{font-size:12px;color:var(--brand);background:var(--brand-light);border-radius:8px;padding:8px 10px;margin-top:10px;line-height:1.6}
+  .acc .src{font-size:10px;color:#B4BAC7;margin-top:8px}
+
+  .empty-card{background:var(--card);border-radius:14px;padding:26px 14px;text-align:center;color:var(--sub);
+    font-size:12px;border:1px dashed var(--line);margin-bottom:10px;line-height:1.8}
+  .empty-card .e-ico{font-size:22px;display:block;margin-bottom:6px;opacity:.5}
+
+  /* 环链 */
+  .chain-node{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;
+    display:flex;gap:12px;box-shadow:0 2px 8px rgba(31,34,64,.05)}
+  .chain-node .ring{width:34px;height:34px;border-radius:50%;border:2px solid var(--brand);flex:none;
+    display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--brand);font-weight:700;
+    background:var(--brand-light)}
+  .chain-node.key .ring{background:var(--brand);color:#fff;box-shadow:0 0 0 4px var(--brand-light)}
+  .chain-node .cn-b{flex:1}
+  .chain-node .cn-n{font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px}
+  .chain-node .cn-d{font-size:12px;color:var(--sub);line-height:1.7;margin-top:3px}
+  .stars{font-size:11px;color:#F5A623;letter-spacing:1px}
+  .chain-sum{background:linear-gradient(135deg,var(--brand-light),rgba(90,230,255,.10));border-radius:14px;
+    padding:14px;font-size:13px;color:var(--text);line-height:1.8}
+  .chain-sum b{color:var(--brand)}
+  .rec-badge{display:inline-block;margin-top:8px;font-size:11px;color:#fff;background:var(--brand);
+    border-radius:20px;padding:4px 12px}
+
+  /* 养成 */
+  .mat-table{overflow-x:auto;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+  .mat-table table{border-collapse:collapse;font-size:11px;white-space:nowrap;min-width:320px}
+  .mat-table th,.mat-table td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);color:#4A5568}
+  .mat-table th{background:var(--placeholder);color:var(--sub);font-weight:600}
+  .talent-item{display:flex;gap:10px;background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px;
+    box-shadow:0 2px 8px rgba(31,34,64,.05);align-items:flex-start}
+  .talent-item .no{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;
+    display:flex;align-items:center;justify-content:center;flex:none;font-weight:700}
+  .talent-item .tn{font-size:13px;font-weight:600;color:var(--text)}
+  .talent-item .tn span{font-size:10px;color:var(--brand);background:var(--brand-light);border-radius:6px;padding:1px 6px;margin-left:6px}
+  .talent-item .tr{font-size:11px;color:var(--sub);line-height:1.7;margin-top:3px}
+
+  /* 武器+万相卡 */
+  .wpn{display:flex;gap:12px;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;
+    box-shadow:0 2px 8px rgba(31,34,64,.05)}
+  .wpn .w-rank{flex:none;align-self:flex-start;font-size:10px;border-radius:6px;padding:2px 8px;font-weight:600}
+  .rank-1{background:#3A2E66;color:#C9B8FF}
+  .rank-2{background:var(--brand-light);color:var(--brand)}
+  .rank-3{background:#F0F2F8;color:#5A6274}
+  .wpn .w-n{font-size:14px;font-weight:600;color:var(--text)}
+  .wpn .w-r{font-size:11px;color:#F5A623}
+  .wpn .w-why{font-size:12px;color:var(--sub);line-height:1.7;margin-top:4px}
+  .slots{display:flex;gap:6px;margin:10px 0 12px}
+  .slot{flex:1;height:52px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:10px;gap:2px}
+  .slot i{font-style:normal;width:22px;height:22px;border-radius:8px;background:rgba(255,255,255,.7);
+    display:flex;align-items:center;justify-content:center;font-size:12px}
+  .slot.attr{background:linear-gradient(135deg,rgba(105,81,255,.18),rgba(105,81,255,.06));color:var(--brand);border:1px solid rgba(105,81,255,.25)}
+  .slot.fx{background:linear-gradient(135deg,rgba(90,230,255,.16),rgba(90,230,255,.05));color:#1FA8C5;border:1px solid rgba(90,230,255,.3)}
+  .prio{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:8px;box-shadow:0 2px 8px rgba(31,34,64,.05)}
+  .prio .p-t{font-size:12px;font-weight:600;color:var(--text);margin-bottom:6px}
+  .prio .p-x{font-size:12px;color:var(--sub);line-height:1.8}
+  .prio .p-x b{color:var(--brand);font-weight:600}
+
+  /* 配队 */
+  .team-core{background:linear-gradient(135deg,var(--brand-light),rgba(90,230,255,.10));border-radius:14px;
+    padding:14px;font-size:13px;line-height:1.8;color:var(--text)}
+  .team-core b{color:var(--brand)}
+  .comp{background:var(--card);border-radius:14px;padding:14px;margin-top:10px;box-shadow:0 2px 8px rgba(31,34,64,.05)}
+  .comp .c-n{font-size:14px;font-weight:700;color:var(--text);margin-bottom:10px}
+  .comp-members{display:flex;gap:8px;margin-bottom:10px}
+  .member{flex:1;border-radius:12px;padding:10px 6px;text-align:center;border:1px solid var(--line)}
+  .member .m-ico{width:40px;height:40px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:18px}
+  .member.assault .m-ico{background:linear-gradient(135deg,#FF9A8A,#F5624D)}
+  .member.pursuit .m-ico{background:linear-gradient(135deg,#9B8AFF,var(--brand))}
+  .member.heal .m-ico{background:linear-gradient(135deg,#7FE3D0,#3AC2A6)}
+  .member .m-n{font-size:12px;font-weight:600;color:var(--text)}
+  .member .m-s{font-size:10px;color:var(--sub);margin-top:2px}
+  .rotation{font-size:12px;color:#4A5568;background:#F7F8FC;border-radius:10px;padding:10px 12px;line-height:1.9}
+  .rotation b{color:var(--brand)}
+  .alt-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);padding:9px 0;border-bottom:1px dashed var(--line)}
+  .alt-row:last-child{border-bottom:none}
+  .alt-row .ar{color:#E05252;font-weight:600}
+  .alt-row .au{color:#3AC2A6;font-weight:600}
+
+  /* 图片位占位块 */
+  .img-ph{border-radius:12px;background:var(--placeholder);border:1px dashed #C9D0DE;color:#9AA3B5;
+    display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1.8;text-align:center;margin:10px 0}
+  .img-ph b{font-size:12px;color:#7A8499;display:block}
+
+  /* 底部水印 */
+  .watermark{text-align:center;font-size:10px;color:#B4BAC7;padding:18px 0 24px;line-height:1.8}
+
+  /* 玻璃底栏 */
+  .tabbar{height:98px;background:rgba(255,255,255,.42);backdrop-filter:blur(28px) saturate(200%);
+    -webkit-backdrop-filter:blur(28px) saturate(200%);display:flex;align-items:flex-start;padding-top:10px;
+    border-top:1px solid rgba(255,255,255,.65);flex:none}
+  .tabbar .ti{flex:1;text-align:center}
+  .tabbar .ti .ti-ico{width:22px;height:22px;margin:0 auto 3px;border-radius:6px;background:#C9CFDD}
+  .tabbar .ti.on .ti-ico{background:linear-gradient(135deg,var(--brand),var(--cyan))}
+  .tabbar .ti .ti-tx{font-size:9px;color:#8A93A6}
+  .tabbar .ti.on .ti-tx{color:var(--brand);font-weight:700}
+
+  /* 悬浮锚点 */
+  .float-dots{position:absolute;right:10px;bottom:118px;display:flex;flex-direction:column;gap:8px;z-index:850}
+  .float-dots .fd{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.75);backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(31,34,64,.12);display:flex;align-items:center;
+    justify-content:center;font-size:12px;color:var(--brand);cursor:pointer}
+  .float-dots .fd.top{font-size:14px}
+
+  /* 锚点闪烁 */
+  @keyframes flash{0%,100%{background:var(--brand-light)}50%{background:rgba(105,81,255,.25)}}
+  section.flash .sec-title{animation:flash 1s ease}
+</style>
+</head>
+<body>
+
+<!-- ============ 手机预览 ============ -->
+<div class="phone">
+  <div class="screen" id="screen">
+
+    <!-- 玻璃导航栏 -->
+    <div class="nav">
+      <div class="back">‹</div>
+      <div class="title">角色攻略</div>
+      <div class="capsule"></div>
+    </div>
+
+    <!-- ===== 模块1 基础信息（图片位预留）===== -->
+    <div class="hero">
+      <div class="hero-img">
+        <div class="ph-label">
+          <b>立绘大图 · 图片位预留</b>
+          750×1000px · 云存储<br>characters/pata/<br>guide-basic.jpg
+        </div>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <div class="info-top">
+        <div class="info-name">帕塔</div>
+        <div class="info-rarity">★★★★★</div>
+      </div>
+      <div class="tags">
+        <span class="tag el">岩 · Geo</span>
+        <span class="tag">强攻</span>
+        <span class="tag">破韧/副输出</span>
+        <span class="tag wpn">钥匙·工具</span>
+      </div>
+      <div class="spirit"><span class="sp-ico">🐏</span>契约使灵：金羊毛（点击跳使灵图鉴）</div>
+      <div class="tagline"><em>攻略组</em>高破韧效率的岩属性强攻手，万相卡偏防御转输出路线（≤30字，自行编辑）</div>
+      <div class="fold-toggle" id="storyToggle">展开角色设定 / 背景故事</div>
+      <div class="bg-story" id="story">背景故事文本（自行编辑）。模块1遵循「大板块图片化」原则：若将属性面板做成精修图上传 infoImage，本卡片上半部分文字区自动隐藏，仅保留 name + tagline 供搜索与读屏。</div>
+    </div>
+
+    <!-- ===== 吸顶标签栏 ===== -->
+    <div class="tabs" id="tabs">
+      <a href="#sec-skill" class="on">技能</a>
+      <a href="#sec-chain">环链</a>
+      <a href="#sec-grow">养成</a>
+      <a href="#sec-gear">配装</a>
+      <a href="#sec-team">配队</a>
+    </div>
+
+    <!-- ===== 模块2 技能详解 ===== -->
+    <section id="sec-skill">
+      <div class="sec-title"><span class="bar"></span>技能详解</div>
+
+      <!-- 普攻 -->
+      <div class="acc open">
+        <div class="acc-head">
+          <div class="ico">⚔️</div>
+          <div><span class="nm">普通攻击</span><span class="tp">basic</span></div>
+          <div class="br">连段/重击/闪避反击</div>
+          <div class="arrow">▸</div>
+        </div>
+        <div class="acc-body"><div class="acc-inner">
+          <div class="desc">
+            <p>进行至多四段的连续攻击，造成<b>岩属性伤害</b>；第四段命中破韧状态敌人时触发派生技「环击」。</p>
+            <p>重击：消耗耐力发起突进攻击，倍率高于普攻四段总和。</p>
+          </div>
+          <div class="mech"><div class="m-t">机制注解 · 资源规则</div>
+            <div class="m-x">「环印」上限 3 层：普攻第四段 +1、受击 +1；消耗 3 层环印可提前引爆「环击」。</div>
+          </div>
+          <div class="ratio-table"><table>
+            <tr><th>等级</th><th>1</th><th>2</th><th>3</th><th>…</th><th>10</th></tr>
+            <tr><td>一段伤害</td><td>45.0%</td><td>48.2%</td><td>51.4%</td><td>…</td><td>72.0%</td></tr>
+            <tr><td>四段伤害</td><td>82.5%</td><td>88.4%</td><td>94.2%</td><td>…</td><td>132.0%</td></tr>
+          </table></div>
+          <div class="conclusion">升级优先级：主动技能每级 +3.1% 倍率，收益高于普攻，优先点主动技能（倍率表横向滚动，数值仅为演示占位）</div>
+          <div class="src">来源：官方实机演示 · 数据版本 v1.0</div>
+        </div></div>
+      </div>
+
+      <!-- 主动技能 -->
+      <div class="acc">
+        <div class="acc-head">
+          <div class="ico">✨</div>
+          <div><span class="nm">主动技能</span><span class="tp">active</span></div>
+          <div class="br">折叠态简述 ≤20字</div>
+          <div class="arrow">▸</div>
+        </div>
+        <div class="acc-body"><div class="acc-inner">
+          <div class="desc"><p>技能效果描述分段（每段 ≤100 字），按「技能本体 → 派生变体 → 状态效果 → 资源规则」顺序拆段。首次出现的资源/状态名词<b>加粗</b>并在机制注解中给出获取规则。</p></div>
+          <div class="conclusion">升级优先级结论一句话</div>
+          <div class="src">来源：官方公告 / 实机实测</div>
+        </div></div>
+      </div>
+
+      <!-- 未公布占位示例 -->
+      <div class="acc">
+        <div class="acc-head">
+          <div class="ico">💫</div>
+          <div><span class="nm">终结技</span><span class="tp">ultimate</span></div>
+          <div class="br">名称待官方定名</div>
+          <div class="arrow">▸</div>
+        </div>
+        <div class="acc-body"><div class="acc-inner">
+          <div class="empty-card" style="margin-top:12px"><span class="e-ico">⏳</span>倍率数据整理中 · 待官方公布<br>（占位样式：不编造数值）</div>
+        </div></div>
+      </div>
+
+      <div class="empty-card"><span class="e-ico">⏳</span>连携技能（入场/退场）、被动机制、破韧特性<br>折叠面板结构同上 · 有则显示</div>
+    </section>
+
+    <!-- ===== 模块3 环链 ===== -->
+    <section id="sec-chain">
+      <div class="sec-title"><span class="bar"></span>环链 · 六层</div>
+      <div class="chain-node key">
+        <div class="ring">一</div>
+        <div class="cn-b">
+          <div class="cn-n">环链一 · 效果标题 <span class="stars">★★★</span></div>
+          <div class="cn-d">质变层示例：改变循环方式，普攻第四段直接获得满层「环印」——改变了输出循环，必抽层。</div>
+        </div>
+      </div>
+      <div class="chain-node">
+        <div class="ring">二</div>
+        <div class="cn-b">
+          <div class="cn-n">环链二 · 效果标题 <span class="stars">★★</span></div>
+          <div class="cn-d">数值层示例：终结技倍率提升，伤害提升约 18%（数值待官方公布，此处为占位样式）。</div>
+        </div>
+      </div>
+      <div class="chain-node">
+        <div class="ring">三~六</div>
+        <div class="cn-b">
+          <div class="cn-n">环链三~六 <span class="stars">★☆ / 待公布</span></div>
+          <div class="cn-d">其余层效果逐层折叠展开，与上方结构一致；未公布层显示占位。</div>
+        </div>
+      </div>
+      <div class="chain-sum">
+        <b>攻略组总结：</b>关键层为 2 层质变、6 层完全体；0 层即可用，2 层循环质变，预算充足追 6 层。（≤60字，自行编辑，须给依据）
+        <br><span class="rec-badge">推荐抽取档位：2 层</span>
+      </div>
+      <div class="img-ph" style="height:120px"><span><b>环链总览长图 · 图片位预留</b>guide-chain.jpg · 1080px宽</span></div>
+    </section>
+
+    <!-- ===== 模块4 养成指南 ===== -->
+    <section id="sec-grow">
+      <div class="sec-title"><span class="bar"></span>养成指南</div>
+
+      <div class="mat-table"><table>
+        <tr><th>等级段</th><th>材料</th><th>数量</th><th>获取途径</th></tr>
+        <tr><td>20→40</td><td>岩之精髓</td><td>×24</td><td>周本·裂隙（标签可点击跳wiki）</td></tr>
+        <tr><td>40→60</td><td>岩之精髓</td><td>×48</td><td>商店·时之砂兑换</td></tr>
+        <tr><td>合计</td><td colspan="3" style="color:#B4BAC7">当前已公布部分合计（材料名严格用官方名）</td></tr>
+      </table></div>
+
+      <div class="sec-title" style="margin-top:16px;font-size:14px"><span class="bar" style="height:14px"></span>时之树天赋加点优先级</div>
+      <div class="talent-item"><div class="no">1</div><div>
+        <div class="tn">主输出节点（强攻分支）<span>满级</span></div>
+        <div class="tr">为什么：伤害占比约 62%，且为后续节点前置——每条优先级必须给"为什么"。</div></div>
+      </div>
+      <div class="talent-item"><div class="no">2</div><div>
+        <div class="tn">环印获取节点<span>点到 5 级</span></div>
+        <div class="tr">循环需求：每轮循环多攒 1 层环印，优先级高于纯数值节点。</div></div>
+      </div>
+      <div class="talent-item"><div class="no">3</div><div>
+        <div class="tn">前置解锁：灵愈分支入口<span>仅 1 级</span></div>
+        <div class="tr">解锁前置：为切换灵愈定位（positions.via）保留路线。</div></div>
+      </div>
+      <div class="img-ph" style="height:110px"><span><b>天赋树路线图 · 图片位预留</b>guide-talent.jpg · 截图+①②③圈注</span></div>
+    </section>
+
+    <!-- ===== 模块5 武器与万相卡 ===== -->
+    <section id="sec-gear">
+      <div class="sec-title"><span class="bar"></span>武器与万相卡</div>
+
+      <div class="wpn"><span class="w-rank rank-1">专武</span><div>
+        <div class="w-n">示例专武名 <span class="w-r">★★★★★</span></div>
+        <div class="w-why">为什么适配：重击倍率高 → 与重击增伤被动双重叠加（必须写机制钩子，不允许只写"属性合适"）</div></div>
+      </div>
+      <div class="wpn"><span class="w-rank rank-2">优选</span><div>
+        <div class="w-n">示例优选名 <span class="w-r">★★★★</span></div>
+        <div class="w-why">环印机制联动：受击回环 → 缩短循环轴。</div></div>
+      </div>
+      <div class="wpn"><span class="w-rank rank-3">替代</span><div>
+        <div class="w-n">免费武器（下位替代） <span class="w-r">★★★</span></div>
+        <div class="w-why">新手期过渡，损失约一成输出，换取零获取成本。</div></div>
+      </div>
+
+      <div class="sec-title" style="margin-top:16px;font-size:14px"><span class="bar" style="height:14px"></span>万相卡 · 6 槽搭配</div>
+      <div class="slots">
+        <div class="slot attr"><i>💠</i>属性</div>
+        <div class="slot attr"><i>💠</i>属性</div>
+        <div class="slot attr"><i>💠</i>属性</div>
+        <div class="slot fx"><i>⚡</i>效果</div>
+        <div class="slot fx"><i>⚡</i>效果</div>
+        <div class="slot fx"><i>⚡</i>效果</div>
+      </div>
+      <div class="prio"><div class="p-t">属性类（主词条）优先级 · 毕业版</div>
+        <div class="p-x"><b>岩伤加成 &gt; 攻击% &gt; 固定攻击</b>——判断规则：伤害大头在终结技（倍率型）→ 堆百分比词条；平民版换攻击% 优先，来源更稳定。</div></div>
+      <div class="prio"><div class="p-t">效果类（副词条）优先级</div>
+        <div class="p-x"><b>连携增伤 &gt; 暴击率 &gt; 破韧效率</b>——与流派联动：强攻+追击混编队时连携增伤收益最高。词条逻辑必须可迁移，而非只给结论。</div></div>
+      <div class="empty-card" style="margin:8px 0">组合效果（合鸣位）· 待官方公布</div>
+      <div class="img-ph" style="height:110px"><span><b>满配毕业卡组图 · 图片位预留</b>guide-cards.jpg</span></div>
+    </section>
+
+    <!-- ===== 模块6 配队 ===== -->
+    <section id="sec-team">
+      <div class="sec-title"><span class="bar"></span>配队思路</div>
+      <div class="team-core"><b>核心机制：</b>帕塔以破韧开路，为追击位创造连携窗口；三人小队三流派互补：强攻主输出 / 追击连携 / 灵愈续航。（≤60字）</div>
+
+      <div class="comp">
+        <div class="c-n">破韧追击队（阵容名自编）</div>
+        <div class="comp-members">
+          <div class="member assault"><div class="m-ico">🛡️</div><div class="m-n">帕塔</div><div class="m-s">强攻·破韧</div></div>
+          <div class="member pursuit"><div class="m-ico">⚡</div><div class="m-n">角色B</div><div class="m-s">追击·连携</div></div>
+          <div class="member heal"><div class="m-ico">🌿</div><div class="m-n">角色C</div><div class="m-s">灵愈·续航</div></div>
+        </div>
+        <div class="rotation"><b>循环轴：</b>帕塔起手破韧 → B 入场连携追击 → 帕塔终结技引爆环印 → C 续航回场（箭头链一行一条；成员头像可点击跳转对应角色详情）</div>
+      </div>
+
+      <div class="comp">
+        <div class="c-n">下位替代</div>
+        <div class="alt-row"><span class="ar">角色B</span> → <span class="au">角色B'</span>：损失连携窗口约 1 秒，换取更稳的元素覆盖</div>
+        <div class="alt-row"><span class="ar">角色C</span> → <span class="au">角色C'</span>：治疗量降低，但提供额外破韧（替代必须写"损失了什么"）</div>
+      </div>
+      <div class="img-ph" style="height:110px"><span><b>阵容站位演示图 · 图片位预留</b>guide-team.jpg</span></div>
+    </section>
+
+    <div class="watermark">数据版本：v1.0 · 归环攻略组<br>渝ICP备2026020251号</div>
+  </div>
+
+  <!-- 悬浮锚点 -->
+  <div class="float-dots">
+    <div class="fd top" onclick="document.getElementById('screen').scrollTo({top:0,behavior:'smooth'})">↑</div>
+    <div class="fd" onclick="jump('sec-skill')">技</div>
+    <div class="fd" onclick="jump('sec-chain')">环</div>
+    <div class="fd" onclick="jump('sec-grow')">养</div>
+    <div class="fd" onclick="jump('sec-gear')">装</div>
+    <div class="fd" onclick="jump('sec-team')">队</div>
+  </div>
+
+  <!-- 玻璃底栏 -->
+  <div class="tabbar">
+    <div class="ti"><div class="ti-ico"></div><div class="ti-tx">首页</div></div>
+    <div class="ti on"><div class="ti-ico"></div><div class="ti-tx">角色</div></div>
+    <div class="ti"><div class="ti-ico"></div><div class="ti-tx">攻略</div></div>
+    <div class="ti"><div class="ti-ico"></div><div class="ti-tx">Wiki</div></div>
+    <div class="ti"><div class="ti-ico"></div><div class="ti-tx">我的</div></div>
+  </div>
+</div>
+
+<!-- ============ 侧边说明 ============ -->
+<div class="side-note">
+  <h3>这是什么</h3>
+  <p>右侧手机框即《归环》角色攻略模版的<strong>手机端效果预览</strong>（以「帕塔」为例，数值均为占位演示）。可直接操作：点折叠条目展开、点标签栏/右侧圆钮跳模块、上下滚动看吸顶标签栏跟随。</p>
+  <h3>可体验的交互</h3>
+  <p>· <strong>吸顶标签栏</strong>：滚过基础信息后吸顶，当前模块高亮跟随<br>
+     · <strong>手风琴折叠</strong>：技能条目点击展开效果描述/机制注解/倍率表<br>
+     · <strong>悬浮锚点</strong>：右下角玻璃圆钮 + 回顶部（↑）<br>
+     · <strong>倍率表横滚</strong>：表格超出屏宽可左右滑动</p>
+  <h3>对应字段</h3>
+  <p>预览中每个区块对应设计文档的字段：<code>guide.skills</code> / <code>guide.chain</code> / <code>guide.materials+talents</code> / <code>guide.weapons+cards</code> / <code>guide.teams</code>，虚线灰块均为<strong>图片位预留</strong>（立绘、环链长图、天赋路线图、卡组图、阵容图）。</p>
+  <h3>规范要点</h3>
+  <p>未公布内容显示「⏳ 待官方公布」占位卡；每模块底部有来源标注；所有推荐类文字标注「攻略组」观点；图片走 cloud:// fileID + lazy-load。</p>
+  <h3>落地方式</h3>
+  <p>此预览为 HTML 演示稿，正式落地时按设计文档第六章在 <code>packageA/pages/role-detail</code> 用 wxml 复刻同款结构，读取 characters 集合的 <code>guide</code> 字段渲染。</p>
+</div>
+
+<script>
+  // 手风琴（同组只开一个）
+  document.querySelectorAll('.acc-head').forEach(function(h){
+    h.addEventListener('click',function(){
+      var acc=h.parentElement, group=acc.parentElement.querySelectorAll('.acc');
+      group.forEach(function(a){ if(a!==acc) a.classList.remove('open') });
+      acc.classList.toggle('open');
+    });
+  });
+  // 背景故事折叠
+  document.getElementById('storyToggle').addEventListener('click',function(){
+    document.getElementById('story').classList.toggle('open');
+    this.textContent = document.getElementById('story').classList.contains('open') ? '收起角色设定 / 背景故事' : '展开角色设定 / 背景故事';
+  });
+  // 锚点跳转 + 落点闪烁
+  function jump(id){
+    var el=document.getElementById(id);
+    el.scrollIntoView({behavior:'smooth',block:'start'});
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }
+  document.querySelectorAll('.tabs a').forEach(function(a,i){
+    a.addEventListener('click',function(e){
+      e.preventDefault();
+      document.querySelectorAll('.tabs a').forEach(function(x){x.classList.remove('on')});
+      a.classList.add('on');
+      jump(a.getAttribute('href').slice(1));
+    });
+  });
+  // 滚动时标签跟随高亮
+  var screen=document.getElementById('screen');
+  var secIds=['sec-skill','sec-chain','sec-grow','sec-gear','sec-team'];
+  screen.addEventListener('scroll',function(){
+    var top=screen.scrollTop+160, cur=0;
+    secIds.forEach(function(id,i){ if(document.getElementById(id).offsetTop<=top) cur=i });
+    document.querySelectorAll('.tabs a').forEach(function(a,i){ a.classList.toggle('on',i===cur) });
+  });
+</script>
+</body>
+</html>

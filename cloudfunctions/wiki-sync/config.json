@@ -1,0 +1,15 @@
+{
+  "timeout": 60,
+  "triggers": [
+    {
+      "name": "officialSyncTimer",
+      "type": "timer",
+      "config": "0 */30 * * * * *"
+    }
+  ],
+  "permissions": {
+    "openapi": [
+      "subscribeMessage.send"
+    ]
+  }
+}

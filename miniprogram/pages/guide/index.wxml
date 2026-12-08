@@ -1,0 +1,64 @@
+<!--pages/guide/index.wxml - 攻略中心-->
+<view class="page">
+  <!-- 顶部状态栏占位（自定义导航栏：动态适配状态栏高度） -->
+  <view class="status-bar" style="height:{{statusBarH}}px"></view>
+  <!-- 地图入口横幅 -->
+  <view class="map-banner glass-panel" hover-class="press-scale" bindtap="goMap">
+    <view class="map-banner-bg"></view>
+    <view class="map-banner-content">
+      <view class="map-banner-left">
+        <text class="map-banner-title">互动地图</text>
+        <text class="map-banner-desc">全点位收集 · 分层筛选 · 实时打卡</text>
+      </view>
+      <view class="map-banner-btn">进入 ›</view>
+    </view>
+  </view>
+
+  <!-- 五大分区 -->
+  <view class="section">
+    <text class="section-title">攻略分区</text>
+    <view class="category-grid">
+      <view class="cat-item glass-panel hover-lift" hover-class="hl-tap" wx:for="{{categories}}" wx:key="key" bindtap="goCategory" data-cat="{{item.key}}">
+        <text class="cat-icon">{{item.icon}}</text>
+        <text class="cat-name">{{item.name}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 攻略列表 -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">{{currentCatName}}</text>
+    </view>
+
+    <!-- 任务28：全局状态（加载动画 / 空状态引导 / 网络异常重试） -->
+    <status-view
+      status="{{loading ? 'loading' : status}}"
+      text="该分区暂无攻略"
+      subText="攻略内容正在整理中，先去角色图鉴看看吧"
+      actionText="去角色图鉴"
+      loadingText="正在加载攻略…"
+      bind:retry="onStatusRetry"
+      bind:action="onStatusAction"
+    ></status-view>
+
+    <block wx:if="{{!loading && !status}}">
+      <view class="article-card glass-panel hover-lift" hover-class="hl-tap-item" wx:for="{{articleList}}" wx:key="_id" bindtap="goArticle" data-id="{{item._id}}" data-type="{{item.type}}">
+        <image class="article-cover" src="{{item.thumb || item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="articleList[{{index}}].thumb"></image>
+        <view class="article-info">
+          <view class="article-title-row">
+            <text class="article-title ellipsis-2">{{item.title}}</text>
+            <text class="card-badge" wx:if="{{item.type === 'character'}}">角色攻略</text>
+          </view>
+          <text class="article-summary ellipsis-2">{{item.summary}}</text>
+          <view class="article-meta">
+            <text class="meta-text">{{item.author}}</text>
+            <text class="meta-text" wx:if="{{item.isSpoiler}}">⚠️ 含剧透</text>
+          </view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <view class="glass-copyright">{{copyright}}</view>
+</view>

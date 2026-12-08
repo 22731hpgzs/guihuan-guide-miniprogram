@@ -1,0 +1,19 @@
+{
+  "name": "poster",
+  "version": "1.0.0",
+  "description": "服务端液态玻璃海报合成（canvas-wasm推荐，无系统依赖）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3",
+    "canvas-wasm": "^1.0.0"
+  },
+  "engines": {
+    "node": "16.x"
+  },
+  "comments": {
+    "方案A": "canvas-wasm: WebAssembly实现，npm install即可，无Cairo/Pango系统依赖，推荐微信/QQ云函数使用",
+    "方案B": "若canvas-wasm不可用，可替换为canvas（node-canvas），但需在支持Cairo的环境中部署",
+    "方案C": "线下生成底图素材，云函数仅用Image加载已有图片拼接，彻底规避系统依赖",
+    "注意": "engines字段强制Node.js 16.x运行环境"
+  }
+}

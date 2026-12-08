@@ -1,0 +1,155 @@
+/* pages/agreement/agreement.wxss - 协议页共享样式（隐私政策 / 用户服务协议） */
+
+.agr-page {
+  padding: 32rpx 28rpx 60rpx;
+}
+
+/* 顶部信息卡 */
+.agr-head {
+  padding: 36rpx 32rpx;
+  margin-bottom: 24rpx;
+}
+
+.agr-title {
+  display: block;
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--color-title);
+  letter-spacing: 2rpx;
+}
+
+.agr-en {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-caption);
+  letter-spacing: 3rpx;
+}
+
+.agr-meta {
+  display: block;
+  margin-top: 20rpx;
+  font-size: 24rpx;
+  color: var(--color-text);
+}
+
+.agr-meta-line {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: var(--color-caption);
+}
+
+/* 章节卡片 */
+.agr-section {
+  padding: 30rpx 32rpx;
+  margin-bottom: 24rpx;
+}
+
+.agr-sec-title {
+  display: flex;
+  align-items: center;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--color-title);
+  margin-bottom: 18rpx;
+}
+
+.agr-sec-bar {
+  width: 8rpx;
+  height: 30rpx;
+  border-radius: 4rpx;
+  background: linear-gradient(180deg, var(--color-primary), var(--color-secondary));
+  margin-right: 14rpx;
+}
+
+.agr-sec-num {
+  margin-right: 10rpx;
+  color: var(--color-primary);
+  font-size: 26rpx;
+}
+
+.agr-p {
+  display: block;
+  font-size: 26rpx;
+  line-height: 1.75;
+  color: var(--color-text);
+  margin-bottom: 14rpx;
+  text-align: justify;
+}
+
+.agr-p:last-child {
+  margin-bottom: 0;
+}
+
+.agr-strong {
+  color: var(--color-title);
+  font-weight: 600;
+}
+
+.agr-list {
+  display: block;
+  margin: 0 0 14rpx 8rpx;
+}
+
+.agr-li {
+  display: flex;
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: var(--color-text);
+  margin-bottom: 10rpx;
+  text-align: justify;
+}
+
+.agr-dot {
+  flex-shrink: 0;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--color-gold);
+  margin: 14rpx 14rpx 0 4rpx;
+}
+
+.agr-li-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 底部提示 */
+.agr-footer {
+  display: block;
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--color-caption);
+  line-height: 1.8;
+  padding: 10rpx 0 30rpx;
+}
+
+/* ===== 曾拒绝用户的补点同意按钮 ===== */
+.agr-agree-bar {
+  margin: 24rpx 24rpx 8rpx;
+  padding: 28rpx 24rpx;
+  background: #F7F8FC;
+  border: 1rpx solid rgba(105,81,255,0.35);
+  border-radius: var(--card-radius-sm, 12rpx);
+}
+.agr-agree-tip {
+  display: block;
+  font-size: 24rpx;
+  color: #66718B;
+  text-align: center;
+}
+.agr-agree-btn {
+  margin-top: 20rpx;
+  width: 100%;
+  height: 80rpx;
+  line-height: 80rpx;
+  border-radius: 40rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+  background: linear-gradient(90deg, #6951FF, #5AE6FF);
+  border: none;
+  padding: 0;
+}
+.agr-agree-btn::after { border: none; }

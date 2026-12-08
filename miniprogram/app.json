@@ -1,0 +1,78 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/role/index",
+    "pages/guide/index",
+    "pages/wiki/index",
+    "pages/mine/index",
+    "pages/agreement/privacy/index",
+    "pages/agreement/terms/index"
+  ],
+  "subPackages": [
+    {
+      "root": "packageA",
+      "pages": [
+        "pages/role-detail/index",
+        "pages/article/index",
+        "pages/map/index",
+        "pages/pv/index",
+        "pages/feedback/index",
+        "pages/combat/index",
+        "pages/redeem/index",
+        "pages/calendar/index",
+        "pages/favorites/index",
+        "pages/guide-editor/index"
+      ]
+    }
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#F4F6FA",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "归环攻略组",
+    "backgroundColor": "#F4F6FA",
+    "backgroundTextStyle": "dark",
+    "enablePullDownRefresh": false
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#4A5568",
+    "selectedColor": "#6951FF",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "images/tab/home.png",
+        "selectedIconPath": "images/tab/home_active.png"
+      },
+      {
+        "pagePath": "pages/role/index",
+        "text": "角色",
+        "iconPath": "images/tab/role.png",
+        "selectedIconPath": "images/tab/role_active.png"
+      },
+      {
+        "pagePath": "pages/guide/index",
+        "text": "攻略",
+        "iconPath": "images/tab/guide.png",
+        "selectedIconPath": "images/tab/guide_active.png"
+      },
+      {
+        "pagePath": "pages/wiki/index",
+        "text": "Wiki",
+        "iconPath": "images/tab/wiki.png",
+        "selectedIconPath": "images/tab/wiki_active.png"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的",
+        "iconPath": "images/tab/mine.png",
+        "selectedIconPath": "images/tab/mine_active.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json",
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents"
+}

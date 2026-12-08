@@ -1,0 +1,110 @@
+/* pages/wiki/index.wxss - Wiki百科（归环风格） */
+.page { padding: 0 24rpx calc(140rpx + env(safe-area-inset-bottom)); }
+
+/* 顶部状态栏占位（动态高度） */
+.status-bar { height: 20px; }
+
+/* ===== 顶部 LOGO 区 ===== */
+.wiki-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 24rpx 0 8rpx; gap: 16rpx;
+}
+.wiki-logo { width: 260rpx; height: 60rpx; }
+.wiki-header-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4rpx; }
+.wiki-header-title {
+  font-size: 28rpx; font-weight: 700; color: #1F2240; letter-spacing: 2rpx;
+  background: linear-gradient(90deg, #6951FF, #5A6CD6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.wiki-header-sub { font-size: 20rpx; color: #66718B; }
+
+.search-bar { padding: 20rpx 0; }
+.search-input {
+  display: flex; align-items: center; padding: 16rpx 24rpx; gap: 12rpx;
+  border-radius: 999rpx;
+  border: var(--card-border);
+  background: #FFFFFF;
+}
+.search-icon { font-size: 28rpx; color: #6951FF; }
+.search-field { flex: 1; font-size: 26rpx; color: #1F2240; }
+
+.section { margin-bottom: 32rpx; }
+.section-title { font-size: 36rpx; font-weight: 700; color: #1F2240; display: block; margin-bottom: 20rpx; }
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20rpx; }
+.back-link { font-size: 24rpx; color: #6951FF; }
+
+/* ===== 游戏信息卡 ===== */
+.game-info-card { padding: 32rpx; border-radius: var(--card-radius); }
+.game-info-header { margin-bottom: 24rpx; padding-bottom: 20rpx; border-bottom: 1rpx solid rgba(207,189,151,0.6); }
+.game-name-cn { font-size: 48rpx; font-weight: 800; color: #1F2240; display: block; }
+.game-name-en {
+  font-size: 24rpx; letter-spacing: 4rpx; display: block; margin-top: 4rpx;
+  background: linear-gradient(90deg, #6951FF, #5AE6FF);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.game-info-body { display: flex; flex-direction: column; gap: 12rpx; }
+.info-line { display: flex; align-items: baseline; }
+.info-key { width: 120rpx; font-size: 24rpx; color: #66718B; flex-shrink: 0; }
+.info-val { flex: 1; font-size: 24rpx; color: #1F2240; }
+
+/* ===== 百科分类 ===== */
+.wiki-grid { display: flex; flex-direction: column; gap: 16rpx; }
+.wiki-card { display: flex; align-items: center; padding: 28rpx 32rpx; gap: 20rpx; border-radius: var(--card-radius); }
+.wiki-icon { font-size: 48rpx; }
+.wiki-info { flex: 1; }
+.wiki-name { font-size: 30rpx; color: #1F2240; font-weight: 600; display: block; }
+.wiki-desc { font-size: 22rpx; color: #66718B; margin-top: 4rpx; display: block; }
+.wiki-arrow { font-size: 40rpx; color: #CFBD97; }
+
+/* ===== 游戏特色 ===== */
+.feature-list { display: flex; flex-direction: column; gap: 16rpx; }
+.feature-card { padding: 24rpx 28rpx; border-radius: var(--card-radius); }
+.feature-title { font-size: 28rpx; font-weight: 700; color: #6951FF; display: block; margin-bottom: 8rpx; }
+.feature-desc { font-size: 24rpx; color: #4A5568; line-height: 1.7; }
+
+/* ===== 时间线 ===== */
+.timeline { display: flex; flex-direction: column; gap: 0; padding-left: 16rpx; }
+.timeline-item { position: relative; padding: 0 0 24rpx 32rpx; border-left: 2rpx solid rgba(105,81,255,0.2); }
+.timeline-item:last-child { border-left-color: transparent; }
+.timeline-dot {
+  position: absolute; left: -9rpx; top: 8rpx;
+  width: 16rpx; height: 16rpx; border-radius: 50%;
+  background: linear-gradient(135deg, #6951FF, #5AE6FF);
+  border: var(--card-border-width) solid #E6D088;
+  box-shadow: 0 0 8rpx rgba(105,81,255,0.4);
+}
+.timeline-content { padding: 16rpx 24rpx; border-radius: var(--card-radius-sm); }
+.timeline-date { font-size: 22rpx; color: #6951FF; font-weight: 600; display: block; }
+.timeline-event { font-size: 26rpx; color: #1F2240; display: block; margin-top: 4rpx; }
+
+/* ===== 使灵图鉴 ===== */
+.spirit-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16rpx; }
+.spirit-item { width: 336rpx; overflow: hidden; border-radius: var(--card-radius); }
+.spirit-cover { width: 100%; height: 320rpx; background: #EEF1F8; }
+.spirit-meta { padding: 16rpx 20rpx; }
+.spirit-name { font-size: 26rpx; color: #1F2240; font-weight: 600; display: block; }
+.spirit-element-tag { font-size: 20rpx; color: #B98A00; display: block; margin-top: 4rpx; }
+.spirit-owner-text { font-size: 20rpx; color: #66718B; display: block; margin-top: 4rpx; }
+
+/* ===== 搜索结果 ===== */
+.search-result-list { display: flex; flex-direction: column; gap: 16rpx; }
+.search-result-item { display: flex; align-items: center; gap: 20rpx; padding: 20rpx; border-radius: var(--card-radius); }
+.result-cover { width: 120rpx; height: 120rpx; border-radius: var(--card-radius-xs); flex-shrink: 0; background: #EEF1F8; border: 1rpx solid rgba(207,189,151,0.6); }
+.result-info { flex: 1; min-width: 0; }
+.result-type-row { display: flex; align-items: center; gap: 12rpx; margin-bottom: 8rpx; }
+.result-type { font-size: 18rpx; color: #6951FF; background: rgba(105,81,255,0.08); border-radius: var(--card-radius-xs); padding: 2rpx 12rpx; }
+.result-title { font-size: 28rpx; color: #1F2240; font-weight: 600; }
+.result-desc { font-size: 22rpx; color: #66718B; line-height: 1.5; }
+.result-arrow { font-size: 36rpx; color: #CFBD97; flex-shrink: 0; }
+.ellipsis-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ===== 热门词条 ===== */
+.hot-tags { display: flex; flex-wrap: wrap; gap: 16rpx; }
+.hot-tag { font-size: 24rpx; padding: 12rpx 28rpx; }
+
+/* ===== 空状态 ===== */
+.empty-tip { padding: 80rpx 0; display: flex; flex-direction: column; align-items: center; gap: 16rpx; }
+.empty-icon { font-size: 64rpx; opacity: 0.5; color: #6951FF; }
+.empty-text { font-size: 26rpx; color: #66718B; }

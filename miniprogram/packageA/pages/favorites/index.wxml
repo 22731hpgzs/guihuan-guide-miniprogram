@@ -1,0 +1,76 @@
+<!--packageA/pages/favorites/index.wxml - 我的收藏（二级页面）-->
+<view class="page safe-bottom">
+  <!-- 液态玻璃自定义导航栏 -->
+  <nav-bar title="我的收藏"></nav-bar>
+  <!-- 顶部统计栏 -->
+  <view class="fav-header">
+    <view class="fav-stat">
+      <text class="fav-stat-num">{{totalCount}}</text>
+      <text class="fav-stat-label">条收藏</text>
+    </view>
+    <text class="fav-clear" hover-class="press-scale" bindtap="clearAll" wx:if="{{totalCount > 0}}">清空全部</text>
+  </view>
+
+  <!-- 类型筛选 tab -->
+  <view class="fav-tabs">
+    <view class="fav-tab {{activeType === item.key ? 'active' : ''}}"
+          wx:for="{{tabs}}" wx:key="key"
+          hover-class="hl-tap-item"
+          bindtap="onTabTap" data-key="{{item.key}}">
+      <text>{{item.label}}</text>
+    </view>
+  </view>
+
+  <!-- 搜索框 -->
+  <view class="fav-search" wx:if="{{totalCount > 0}}">
+    <view class="fav-search-box">
+      <text class="fav-search-icon">🔍</text>
+      <input class="fav-search-input" type="text" placeholder="搜索收藏标题或摘要"
+             value="{{keyword}}" bindinput="onSearchInput" confirm-type="search" />
+      <text class="fav-search-clear" wx:if="{{keyword}}" bindtap="onClearKeyword">✕</text>
+    </view>
+  </view>
+
+  <!-- 收藏列表 -->
+  <view class="fav-list" wx:if="{{list.length > 0}}">
+    <view class="fav-item glass-panel fade-up" wx:for="{{list}}" wx:key="key"
+          hover-class="hl-tap-item" bindtap="goDetail"
+          data-type="{{item.contentType}}" data-id="{{item.contentId}}">
+      <image class="fav-cover" src="{{item.cover}}" mode="aspectFill"
+             binderror="onImageError" data-idx="{{index}}"></image>
+      <view class="fav-body">
+        <view class="fav-body-top">
+          <text class="fav-type-tag">{{item.contentType === 'character' ? '角色' : (item.contentType === 'article' ? '攻略' : (item.contentType === 'spirit' ? '使灵' : '内容'))}}</text>
+          <text class="fav-time" wx:if="{{item.timeText}}">{{item.timeText}}</text>
+        </view>
+        <text class="fav-title ellipsis">{{item.title}}</text>
+        <text class="fav-extra ellipsis" wx:if="{{item.extra}}">{{item.extra}}</text>
+      </view>
+      <view class="fav-remove" catchtap="removeFavorite"
+            data-type="{{item.contentType}}" data-id="{{item.contentId}}" data-title="{{item.title}}">
+        <text class="fav-remove-icon">♡</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 空状态：无收藏 -->
+  <view class="fav-empty" wx:if="{{status === 'empty'}}">
+    <image class="fav-empty-img" src="/images/bg/empty-art.png" mode="aspectFit"></image>
+    <text class="fav-empty-title">还没有收藏</text>
+    <text class="fav-empty-desc">在角色或攻略详情页点击 ♡ 即可收藏</text>
+    <view class="fav-empty-btn glass-btn-primary" hover-class="press-scale" bindtap="goBack">去看看</view>
+  </view>
+
+  <!-- 空状态：有收藏但筛选无结果 -->
+  <view class="fav-empty" wx:if="{{status === 'filtered'}}">
+    <text class="fav-empty-icon">🔎</text>
+    <text class="fav-empty-title">未找到匹配的收藏</text>
+    <text class="fav-empty-desc">试试切换类型或更换关键词</text>
+    <view class="fav-empty-btn glass-btn-secondary" hover-class="press-scale" bindtap="onClearKeyword">清除筛选</view>
+  </view>
+
+  <!-- 底部提示 -->
+  <view class="fav-tip" wx:if="{{list.length > 0}}">
+    <text>共 {{list.length}} 条{{hasFilter ? '（已筛选）' : ''}}</text>
+  </view>
+</view>

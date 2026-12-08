@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "攻略中心",
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "status-view": "/components/status-view/status-view"
+  }
+}

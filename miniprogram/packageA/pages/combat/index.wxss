@@ -1,0 +1,372 @@
+/* packageA/pages/combat/index.wxss - 战斗养成工具 */
+
+/* ===== 返回按钮 ===== */
+.combat-back {
+  position: absolute;
+  top: 24rpx;
+  left: 32rpx;
+  z-index: 10;
+  color: #FFFFFF;
+  font-size: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* ===== 顶部标题区 ===== */
+.combat-header {
+  padding: 24rpx 32rpx 8rpx 128rpx;
+  display: flex;
+  flex-direction: column;
+}
+.combat-title {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #1F2240;
+  letter-spacing: 2rpx;
+}
+.combat-sub {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #66718B;
+}
+
+/* ===== 子模块 Tab ===== */
+.combat-tabs {
+  margin: 20rpx 32rpx 0;
+  display: flex;
+  padding: 8rpx;
+  border-radius: 999rpx;
+}
+.combat-tab {
+  flex: 1;
+  text-align: center;
+  padding: 16rpx 0;
+  font-size: 26rpx;
+  color: #4A5568;
+  border-radius: 999rpx;
+  transition: all 0.25s ease;
+}
+.combat-tab.active {
+  background: linear-gradient(90deg, #7D58FD 0%, #3FAAF0 55%, #0ECBE6 100%);
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 6rpx 18rpx rgba(105,81,255,0.28);
+}
+
+/* ===== 搜索与流派筛选 ===== */
+.combat-toolbar { padding: 20rpx 32rpx 0; }
+.combat-toolbar .search-bar { margin-bottom: 16rpx; }
+.combat-toolbar .search-input {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 24rpx;
+  border-radius: 999rpx;
+}
+.combat-toolbar .search-icon { font-size: 26rpx; margin-right: 12rpx; }
+.combat-toolbar .search-field { flex: 1; font-size: 26rpx; color: #1F2240; }
+.search-clear {
+  padding: 4rpx 12rpx;
+  font-size: 24rpx;
+  color: #66718B;
+}
+
+.school-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+.school-chip {
+  padding: 10rpx 28rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  color: #4A5568;
+  background: #FFFFFF;
+  border: var(--card-border);
+  transition: all 0.2s ease;
+}
+.school-chip.on { color: #FFFFFF; font-weight: 600; }
+.school-chip.chip-assault.on { background: linear-gradient(90deg, #E85D5D, #F0876A); border-color: transparent; }
+.school-chip.chip-pursuit.on { background: linear-gradient(90deg, #7D58FD, #6E8BFF); border-color: transparent; }
+.school-chip.chip-heal.on { background: linear-gradient(90deg, #2FBF8F, #5AE6FF); border-color: transparent; }
+.school-chip.on { background: linear-gradient(90deg, #7D58FD, #0ECBE6); border-color: transparent; }
+
+/* 联动筛选提示标签 */
+.link-filter-tag {
+  margin-top: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 24rpx;
+  border-radius: var(--card-radius-sm);
+  background: rgba(105,81,255,0.08);
+  border: 1rpx dashed #6951FF;
+  font-size: 24rpx;
+  color: #6951FF;
+}
+.link-filter-clear { color: #66718B; padding: 0 8rpx; }
+
+/* ===== 官方规则说明卡 ===== */
+.rule-card {
+  margin: 20rpx 32rpx 0;
+  padding: 24rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+}
+.rule-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1F2240;
+}
+.rule-desc {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #4A5568;
+  line-height: 1.7;
+}
+.rule-source {
+  margin-top: 14rpx;
+  align-self: flex-start;
+  font-size: 20rpx;
+  color: #8A7A4E;
+  background: rgba(230,208,136,0.18);
+  border: 1rpx solid #E6D088;
+  border-radius: var(--card-radius-xs);
+  padding: 4rpx 14rpx;
+}
+
+/* ===== 流派标签通用 ===== */
+.char-school-tag, .comp-slot-school, .pos-school, .branch-school text.tag-assault,
+.branch-school text.tag-pursuit, .branch-school text.tag-heal {
+  display: inline-block;
+  font-size: 20rpx;
+  padding: 4rpx 14rpx;
+  border-radius: var(--card-radius-xs);
+  color: #FFFFFF;
+}
+.tag-assault { background: linear-gradient(90deg, #E85D5D, #F0876A); }
+.tag-pursuit { background: linear-gradient(90deg, #7D58FD, #6E8BFF); }
+.tag-heal { background: linear-gradient(90deg, #2FBF8F, #5AE6FF); }
+
+/* ===== Tab1 角色条目 ===== */
+.char-item {
+  margin: 20rpx 32rpx 0;
+  padding: 24rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+}
+.char-head { display: flex; align-items: center; }
+.char-icon {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: var(--card-radius);
+  border: var(--card-border);
+  background: #F4F6FA;
+}
+.char-basic { flex: 1; margin-left: 20rpx; display: flex; flex-direction: column; }
+.char-name-row { display: flex; align-items: center; gap: 14rpx; flex-wrap: wrap; }
+.char-name { font-size: 30rpx; font-weight: 700; color: #1F2240; }
+.char-spirit { margin-top: 8rpx; font-size: 22rpx; color: #66718B; }
+.char-desc {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  color: #4A5568;
+  line-height: 1.7;
+}
+.char-bg {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #66718B;
+  line-height: 1.7;
+}
+
+/* 定位切换对比 */
+.pos-compare {
+  margin-top: 18rpx;
+  padding: 18rpx 20rpx;
+  border-radius: var(--card-radius-sm);
+  background: rgba(105,81,255,0.05);
+  border: 1rpx solid rgba(105,81,255,0.18);
+  display: flex;
+  flex-direction: column;
+}
+.pos-compare-title { font-size: 22rpx; font-weight: 600; color: #6951FF; margin-bottom: 12rpx; }
+.pos-row { display: flex; align-items: center; gap: 14rpx; margin-top: 8rpx; flex-wrap: wrap; }
+.pos-text { font-size: 24rpx; color: #1F2240; font-weight: 600; }
+.pos-via { font-size: 20rpx; color: #66718B; }
+
+/* 双向联动按钮 */
+.char-links { margin-top: 18rpx; display: flex; gap: 16rpx; }
+.link-btn {
+  flex: 1;
+  text-align: center;
+  padding: 12rpx 0;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  color: #6951FF;
+  background: #FFFFFF;
+  border: 1rpx solid #6951FF;
+}
+.link-btn:active { opacity: 0.75; transform: scale(0.97); }
+
+/* 来源标注 */
+.item-source {
+  margin-top: 16rpx;
+  align-self: flex-start;
+  font-size: 20rpx;
+  color: #8A7A4E;
+  background: rgba(230,208,136,0.18);
+  border: 1rpx solid #E6D088;
+  border-radius: var(--card-radius-xs);
+  padding: 4rpx 14rpx;
+}
+
+/* ===== Tab2 配队参考 ===== */
+.school-role-grid {
+  margin: 20rpx 32rpx 0;
+  display: flex;
+  gap: 16rpx;
+}
+.school-role-card {
+  flex: 1;
+  padding: 22rpx 16rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.school-role-name { font-size: 30rpx; font-weight: 700; }
+.name-assault { color: #E85D5D; }
+.name-pursuit { color: #6951FF; }
+.name-heal { color: #2FBF8F; }
+.school-role-pos { margin-top: 8rpx; font-size: 22rpx; color: #1F2240; font-weight: 600; }
+.school-role-desc { margin-top: 10rpx; font-size: 20rpx; color: #66718B; line-height: 1.6; }
+
+.combat-section-title { margin: 28rpx 32rpx 0; }
+.comp-item {
+  margin: 20rpx 32rpx 0;
+  padding: 24rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+}
+.comp-name-row { display: flex; align-items: center; gap: 14rpx; flex-wrap: wrap; }
+.comp-name { font-size: 30rpx; font-weight: 700; color: #1F2240; }
+.comp-formation { font-size: 20rpx; color: #66718B; }
+.comp-slots { margin-top: 16rpx; display: flex; flex-direction: column; gap: 12rpx; }
+.comp-slot {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 14rpx 18rpx;
+  border-radius: var(--card-radius-sm);
+  background: #F8F9FC;
+  border: 1rpx solid #E8EAF2;
+}
+.comp-slot-role { font-size: 22rpx; color: #66718B; }
+.comp-slot-member {
+  margin-left: auto;
+  font-size: 24rpx;
+  color: #1F2240;
+  font-weight: 600;
+}
+.comp-note { margin-top: 14rpx; font-size: 22rpx; color: #4A5568; line-height: 1.7; }
+
+/* ===== Tab3 万相卡 ===== */
+.card-item {
+  margin: 20rpx 32rpx 0;
+  padding: 24rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+}
+.card-head { display: flex; align-items: flex-start; }
+.card-icon {
+  width: 88rpx;
+  height: 110rpx;
+  border-radius: var(--card-radius-sm);
+  border: var(--card-border);
+  background: #F4F6FA;
+}
+.card-basic { flex: 1; margin-left: 20rpx; display: flex; flex-direction: column; }
+.card-name-row { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
+.card-name { font-size: 28rpx; font-weight: 700; color: #1F2240; }
+.card-rarity { font-size: 22rpx; color: #E6A23C; }
+.card-type-tag {
+  font-size: 20rpx;
+  padding: 2rpx 12rpx;
+  border-radius: var(--card-radius-xs);
+  color: #FFFFFF;
+}
+.type-attr { background: linear-gradient(90deg, #3FAAF0, #0ECBE6); }
+.type-effect { background: linear-gradient(90deg, #E6A23C, #F0C46A); }
+.card-effect { margin-top: 10rpx; font-size: 24rpx; color: #4A5568; line-height: 1.7; }
+.card-school-role { margin-top: 14rpx; font-size: 22rpx; color: #4A5568; line-height: 1.7; }
+.card-school-role-label { color: #6951FF; font-weight: 600; }
+.card-equip-rule { margin-top: 12rpx; font-size: 20rpx; color: #66718B; }
+
+.card-links { margin-top: 14rpx; display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
+.card-links-label { font-size: 22rpx; color: #66718B; }
+.card-link-chip {
+  font-size: 22rpx;
+  color: #6951FF;
+  background: rgba(105,81,255,0.08);
+  border: 1rpx solid rgba(105,81,255,0.35);
+  border-radius: 999rpx;
+  padding: 4rpx 18rpx;
+}
+.card-link-chip:active { opacity: 0.7; }
+
+/* ===== Tab4 时之树 ===== */
+.talent-branch {
+  margin: 20rpx 32rpx 0;
+  padding: 24rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+}
+.branch-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10rpx; }
+.branch-name { font-size: 30rpx; font-weight: 700; color: #1F2240; }
+.branch-school { display: flex; align-items: center; gap: 12rpx; }
+.branch-school-link { font-size: 20rpx; color: #6951FF; }
+
+.talent-tree {
+  margin-top: 18rpx;
+  padding-left: 12rpx;
+  border-left: 2rpx dashed #CFBD97;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+.talent-node { display: flex; align-items: flex-start; position: relative; }
+.node-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7D58FD, #0ECBE6);
+  border: 2rpx solid #FFFFFF;
+  box-shadow: 0 0 0 2rpx #CFBD97;
+  margin: 10rpx 18rpx 0 -25rpx;
+  flex-shrink: 0;
+}
+.node-body { flex: 1; padding: 12rpx 18rpx; border-radius: var(--card-radius-sm); background: #F8F9FC; border: 1rpx solid #E8EAF2; }
+.node-title-row { display: flex; align-items: center; gap: 12rpx; }
+.node-level { font-size: 20rpx; color: #FFFFFF; background: #6951FF; border-radius: var(--card-radius-xs); padding: 2rpx 12rpx; }
+.node-name { font-size: 26rpx; font-weight: 600; color: #1F2240; }
+.node-effect { margin-top: 8rpx; font-size: 22rpx; color: #4A5568; line-height: 1.6; }
+.node-require { margin-top: 6rpx; font-size: 20rpx; color: #B07A3C; }
+
+/* ===== 空状态 ===== */
+.empty-tip {
+  margin: 48rpx 32rpx;
+  padding: 56rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #FFFFFF;
+  border: 1rpx dashed #CFBD97;
+  border-radius: var(--card-radius);
+}
+.empty-icon { font-size: 56rpx; }
+.empty-text { margin-top: 16rpx; font-size: 28rpx; color: #1F2240; font-weight: 600; }
+.empty-sub { margin-top: 10rpx; font-size: 22rpx; color: #66718B; text-align: center; line-height: 1.6; }
+
+.glass-copyright { padding: 40rpx 0 48rpx; }

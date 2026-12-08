@@ -1,0 +1,271 @@
+/* pages/index/index.wxss - 首页（归环风格） */
+.page { padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); }
+/* 状态栏占位：默认 20px 兜底，实际高度由 index.js 动态注入内联样式（statusBarHeight） */
+.status-bar { height: 20px; }
+
+/* ===== 顶部 LOGO 区 ===== */
+.home-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 24rpx 32rpx 16rpx;
+  gap: 16rpx;
+}
+.home-logo { width: 280rpx; height: 64rpx; }
+.home-meta { display: flex; flex-direction: column; gap: 4rpx; flex: 1; padding-left: 24rpx; }
+.home-meta-name { font-size: 26rpx; color: #1F2240; font-weight: 700; letter-spacing: 2rpx; }
+.home-meta-uid { font-size: 20rpx; color: #66718B; letter-spacing: 1rpx; }
+
+/* ===== 招募公告横幅（紧凑两行） ===== */
+.recruit-banner {
+  display: flex; align-items: center;
+  margin: 8rpx 24rpx 4rpx;
+  padding: 18rpx 24rpx;
+  gap: 18rpx;
+}
+.recruit-accent {
+  width: 6rpx; height: 68rpx; border-radius: 3rpx; flex-shrink: 0;
+  background: linear-gradient(180deg, #6951FF 0%, #5AE6FF 100%);
+  box-shadow: 0 0 12rpx rgba(105,81,255,0.35);
+}
+.recruit-body { flex: 1; display: flex; flex-direction: column; gap: 10rpx; min-width: 0; }
+.recruit-title-row { display: flex; align-items: center; gap: 12rpx; min-width: 0; }
+.recruit-tag {
+  font-size: 18rpx; font-weight: 700; color: #6951FF; flex-shrink: 0;
+  padding: 2rpx 12rpx; border-radius: var(--card-radius-xs);
+  background: rgba(105,81,255,0.10);
+}
+.recruit-title { font-size: 26rpx; font-weight: 700; color: #1F2240; flex: 1; min-width: 0; }
+.recruit-qq {
+  display: flex; align-items: center; gap: 12rpx;
+}
+.recruit-qq-label { font-size: 18rpx; color: #8B95AC; flex-shrink: 0; }
+.recruit-qq-num {
+  font-size: 26rpx; font-weight: 800; color: #6951FF; letter-spacing: 1rpx;
+  font-family: -apple-system, "SF Mono", Consolas, monospace;
+}
+.recruit-qq-tip {
+  font-size: 18rpx; color: #5AE6FF; flex-shrink: 0;
+  padding: 2rpx 10rpx; border-radius: var(--card-radius-xs);
+  background: rgba(90,230,255,0.12);
+}
+.recruit-arrow { font-size: 32rpx; color: #CFBD97; flex-shrink: 0; line-height: 1; }
+
+/* ===== 顶部活动日历横幅（与招募横幅同视觉语言；进行中=紫、即将开始=金） ===== */
+.activity-banner {
+  display: flex; align-items: center;
+  margin: 8rpx 24rpx 4rpx;
+  padding: 18rpx 24rpx;
+  gap: 18rpx;
+}
+.activity-accent {
+  width: 6rpx; height: 68rpx; border-radius: 3rpx; flex-shrink: 0;
+  background: linear-gradient(180deg, #5AE6FF 0%, #6951FF 100%);
+  box-shadow: 0 0 12rpx rgba(90,230,255,0.35);
+}
+.activity-body { flex: 1; display: flex; flex-direction: column; gap: 10rpx; min-width: 0; }
+.activity-title-row { display: flex; align-items: center; gap: 12rpx; min-width: 0; }
+.activity-tag {
+  font-size: 18rpx; font-weight: 700; flex-shrink: 0;
+  padding: 2rpx 12rpx; border-radius: var(--card-radius-xs);
+}
+.activity-tag.ongoing { color: #6951FF; background: rgba(105,81,255,0.10); }
+.activity-tag.upcoming { color: #B8892E; background: rgba(207,189,151,0.22); }
+.activity-tag.ended { color: #8A93A8; background: rgba(138,147,168,0.14); }
+.activity-title { font-size: 26rpx; font-weight: 700; color: #1F2240; flex: 1; min-width: 0; }
+.activity-countdown { font-size: 20rpx; color: #8B95AC; }
+
+/* ===== 颂灵者情报面板（透明紧凑，与下方主视觉连接） ===== */
+.up-panel {
+  margin: 4rpx 24rpx 0;
+  padding: 0 0 10rpx;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.up-panel .panel-header { margin-bottom: 10rpx; }
+.up-panel .panel-title { font-size: 26rpx; }
+.up-panel .panel-title-bar { width: 5rpx; height: 22rpx; }
+.up-panel .panel-version { font-size: 18rpx; }
+.panel-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 18rpx;
+}
+.panel-title { font-size: 34rpx; font-weight: 700; color: #1F2240; }
+.panel-title-wrap { display: flex; align-items: center; gap: 14rpx; }
+.panel-title-bar {
+  width: 6rpx; height: 30rpx; border-radius: 3rpx;
+  background: linear-gradient(180deg, #6951FF 0%, #5AE6FF 100%);
+  box-shadow: 0 0 12rpx rgba(105,81,255,0.35);
+}
+.panel-version { font-size: 20rpx; color: #66718B; }
+
+.hex-scroll { width: 100%; white-space: nowrap; }
+.hex-list { display: inline-flex; gap: 20rpx; padding: 2rpx 2rpx 6rpx; }
+.hex-item {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6rpx;
+  opacity: 0.72; transition: opacity 0.3s; padding-top: 6rpx;
+}
+.hex-item.active { opacity: 1; }
+.hex-portrait {
+  width: 96rpx; height: 96rpx; border-radius: 50%;
+  border: 3rpx solid transparent;
+  background: #EEF1F8;
+}
+.hex-item.active .hex-portrait {
+  border-color: #6951FF;
+  box-shadow: 0 0 24rpx rgba(105,81,255,0.45);
+}
+.hex-name { font-size: 20rpx; color: #3D4A66; max-width: 96rpx; }
+.hex-item.active .hex-name { color: #6951FF; font-weight: 600; }
+
+/* ===== 角色主视觉（深色英雄区，保留官网深色信息层） ===== */
+.up-hero {
+  position: relative; margin: 0 24rpx;
+  height: 560rpx; border-radius: var(--card-radius); overflow: hidden;
+  border: var(--card-border);
+}
+.up-hero-img { width: 100%; height: 100%; }
+.up-hero-mask {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 85%;
+  background: linear-gradient(180deg, transparent 0%, rgba(13,15,32,0.55) 45%, rgba(13,15,32,0.96) 90%);
+}
+.up-hero-info { position: absolute; bottom: 80rpx; left: 32rpx; right: 32rpx; }
+.up-hero-rank-row { display: flex; align-items: center; gap: 16rpx; margin-top: 12rpx; }
+.rank-badge {
+  width: 72rpx; height: 72rpx; line-height: 72rpx; text-align: center;
+  background: linear-gradient(135deg, #6951FF 0%, #3FAAF0 60%, #5AE6FF 100%);
+  color: #FFFFFF; font-size: 48rpx; font-weight: 900;
+  border-radius: var(--card-radius-sm);
+  border: 1rpx solid #E6D088;
+  box-shadow: 0 4rpx 12rpx rgba(105,81,255,0.45);
+}
+.rank-tag-row { display: flex; gap: 14rpx; flex-wrap: wrap; flex: 1; }
+.up-tag {
+  font-size: 25rpx; font-weight: 700;
+  padding: 10rpx 26rpx; border-radius: 22rpx;
+  letter-spacing: 1rpx;
+  background: rgba(13,15,32,0.6);
+  border: 1rpx solid rgba(255,255,255,0.25);
+  color: #F7F9FF;
+  text-shadow: 0 2rpx 8rpx rgba(0,0,0,0.8);
+  backdrop-filter: blur(12rpx);
+  -webkit-backdrop-filter: blur(12rpx);
+}
+.element-tag {
+  color: #5AE6FF; border-color: rgba(90,230,255,0.6);
+  background: rgba(20,44,86,0.65);
+}
+.position-tag {
+  color: #C9B8FF; border-color: rgba(167,139,255,0.6);
+  background: rgba(46,28,86,0.65);
+}
+
+.up-hero-name { font-size: 48rpx; font-weight: 800; color: #F7F9FF; display: block; text-shadow: 0 2rpx 12rpx rgba(0,0,0,0.85); }
+.up-hero-name-en { font-size: 24rpx; color: #AAB8DE; letter-spacing: 2rpx; display: block; margin-top: 4rpx; text-shadow: 0 2rpx 8rpx rgba(0,0,0,0.7); }
+.up-hero-desc { font-size: 26rpx; color: #C5CFE4; line-height: 1.6; margin-top: 12rpx; display: block; }
+.up-hero-spirit {
+  display: flex; align-items: center; gap: 12rpx; margin-top: 16rpx;
+  padding-top: 16rpx; border-top: 1rpx solid rgba(255,255,255,0.12);
+}
+.spirit-label {
+  font-size: 22rpx; color: #C5CFE4;
+  background: rgba(13,15,32,0.45); border-radius: var(--card-radius-sm);
+  padding: 4rpx 14rpx;
+}
+.spirit-name {
+  font-size: 25rpx; color: #C9B8FF; font-weight: 700;
+  text-shadow: 0 2rpx 6rpx rgba(0,0,0,0.7);
+}
+/* 「查看角色详情」归环深灰按钮 */
+.up-hero-btn {
+  position: absolute; bottom: 24rpx; right: 24rpx;
+  font-size: 24rpx; color: #FFFFFF; font-weight: 600;
+  background: linear-gradient(90deg, #7D58FD 0%, #3FAAF0 50%, #0ECBE6 100%);
+  border: var(--card-border);
+  border-radius: 999rpx; padding: 14rpx 30rpx;
+  box-shadow: 0 6rpx 18rpx rgba(20,30,90,0.4);
+  letter-spacing: 1rpx;
+}
+
+/* ===== 操作按钮（白卡金边） ===== */
+.action-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx;
+  padding: 0 24rpx; margin: 24rpx 0;
+}
+.action-btn {
+  text-align: center; padding: 26rpx 0;
+  font-size: 28rpx; font-weight: 600; color: #1F2240;
+  border-radius: var(--card-radius);
+  background: #FFFFFF;
+  border: var(--card-border);
+  box-shadow: 0 4rpx 12rpx rgba(31,34,64,0.06);
+}
+
+/* ===== 工具网格 ===== */
+.tools-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 16rpx; padding: 0 24rpx; margin: 24rpx 0 16rpx;
+}
+.tool-item {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 24rpx 0; gap: 12rpx;
+  border-radius: var(--card-radius);
+}
+.tool-icon-wrap {
+  width: 72rpx; height: 72rpx;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, rgba(105,81,255,0.1), rgba(90,230,255,0.1));
+  border-radius: var(--card-radius-sm);
+  border: 1rpx solid rgba(105,81,255,0.18);
+}
+.tool-icon {
+  font-size: 36rpx; color: #6951FF;
+  background: linear-gradient(135deg, #6951FF, #5A6CD6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.tool-name { font-size: 22rpx; color: #4A5568; }
+
+/* ===== 官方热点资讯 ===== */
+.news-panel { margin: 0 24rpx 16rpx; padding: 24rpx 24rpx 8rpx; }
+.news-bar { background: linear-gradient(180deg, #6951FF 0%, #5AE6FF 100%); box-shadow: 0 0 12rpx rgba(105,81,255,0.35); }
+.news-item {
+  display: flex; align-items: center; gap: 18rpx;
+  padding: 18rpx 4rpx; border-bottom: 1rpx solid rgba(31,34,64,0.06);
+  border-radius: var(--card-radius-sm);
+}
+.news-item:last-of-type { border-bottom: none; }
+.news-cover {
+  width: 150rpx; height: 100rpx; border-radius: var(--card-radius-sm);
+  flex-shrink: 0; background: #EEF1F8;
+  border: 1rpx solid rgba(207,189,151,0.6);
+}
+.news-info { flex: 1; display: flex; flex-direction: column; gap: 8rpx; min-width: 0; }
+.news-title-row { display: flex; align-items: center; gap: 10rpx; min-width: 0; }
+.news-tag {
+  flex-shrink: 0;
+  font-size: 18rpx; font-weight: 700;
+  color: #6951FF; background: rgba(105,81,255,0.08);
+  border: 1rpx solid rgba(105,81,255,0.3);
+  border-radius: var(--card-radius-xs); padding: 2rpx 10rpx;
+}
+.news-title { font-size: 27rpx; color: #1F2240; font-weight: 600; }
+.news-summary { font-size: 22rpx; color: #66718B; line-height: 1.5; }
+.news-meta { display: flex; align-items: center; gap: 14rpx; }
+.news-source { font-size: 20rpx; color: #6951FF; }
+.news-date { font-size: 20rpx; color: #66718B; }
+.news-arrow { font-size: 40rpx; color: #CFBD97; flex-shrink: 0; }
+
+/* ===== 动画与按压反馈 ===== */
+.fade-in { animation: pageFadeIn 0.45s ease both; }
+@keyframes pageFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* .fade-up / hexGlow 已收敛至 app.wxss 全局定义 */
+
+.press-scale { transform: scale(0.96); opacity: 0.85; transition: transform 0.12s ease; }
+
+.news-item { animation: newsIn 0.5s ease both; }
+@keyframes newsIn {
+  from { opacity: 0; transform: translateX(24rpx); }
+  to { opacity: 1; transform: translateX(0); }
+}
+

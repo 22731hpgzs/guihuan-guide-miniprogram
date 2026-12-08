@@ -1,0 +1,10 @@
+{
+  "name": "favorite",
+  "version": "1.0.0",
+  "description": "收藏与点赞",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  },
+  "engines": { "node": "16.x" }
+}

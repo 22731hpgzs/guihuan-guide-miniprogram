@@ -1,0 +1,102 @@
+<!--pages/mine/index.wxml - 我的（无登录，常用入口 + 收藏入口）-->
+<view class="page safe-bottom">
+  <!-- 液态玻璃自定义导航栏（tab 页无返回） -->
+  <nav-bar title="我的" show-back="{{false}}"></nav-bar>
+  <!-- 顶部 LOGO -->
+  <view class="mine-header">
+    <image class="mine-logo" src="/images/logo/logo.png" mode="aspectFit"></image>
+  </view>
+
+  <!-- 品牌卡 -->
+  <view class="brand-card">
+    <view class="brand-glow"></view>
+    <text class="brand-name">GUILUN</text>
+    <text class="brand-title" bindtap="onBrandTap">归环攻略组</text>
+    <view class="brand-line"></view>
+    <text class="brand-desc">跃入时间之环 · 全平台预约中</text>
+  </view>
+
+  <!-- 我的收藏（入口卡片） -->
+  <view class="fav-entry glass-panel fade-up" hover-class="press-scale" bindtap="goFavorites">
+    <view class="fav-entry-left">
+      <view class="fav-entry-icon">♡</view>
+      <view class="fav-entry-text">
+        <text class="fav-entry-title">我的收藏</text>
+        <text class="fav-entry-sub">{{favCount > 0 ? favCount + ' 条已收藏' : '还没有收藏，去看看'}}</text>
+      </view>
+    </view>
+    <view class="fav-entry-right">
+      <view class="fav-entry-badge" wx:if="{{favCount > 0}}">{{favCount}}</view>
+      <text class="fav-entry-arrow">›</text>
+    </view>
+  </view>
+
+  <!-- 功能列表 -->
+  <view class="menu-group glass-panel">
+    <view class="menu-item" hover-class="press-scale" bindtap="goFeedback">
+      <text class="menu-icon">✎</text>
+      <text class="menu-label">意见反馈</text>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="menu-item" hover-class="press-scale" bindtap="goPV">
+      <text class="menu-icon">▶</text>
+      <text class="menu-label">PV专区</text>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="menu-item" hover-class="press-scale" bindtap="goRedeem">
+      <text class="menu-icon">❖</text>
+      <text class="menu-label">兑换码</text>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="menu-item" hover-class="press-scale" bindtap="goCalendar">
+      <text class="menu-icon">◷</text>
+      <text class="menu-label">活动日历</text>
+      <text class="menu-arrow">›</text>
+    </view>
+  </view>
+
+  <!-- 设置 -->
+  <view class="menu-group glass-panel">
+    <view class="menu-item menu-item-switch">
+      <text class="menu-icon">✦</text>
+      <text class="menu-label">剧透保护</text>
+      <switch checked="{{spoilerEnabled}}" bindchange="toggleSpoiler" color="#6951FF" />
+    </view>
+    <view class="menu-item" hover-class="press-scale" bindtap="goTerms">
+      <text class="menu-icon">⇪</text>
+      <text class="menu-label">用户服务协议</text>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="menu-item" hover-class="press-scale" bindtap="goPrivacy">
+      <text class="menu-icon">✦</text>
+      <text class="menu-label">隐私政策</text>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="menu-item" hover-class="press-scale" bindtap="showAbout">
+      <text class="menu-icon">ⓘ</text>
+      <text class="menu-label">关于我们</text>
+      <text class="menu-arrow">›</text>
+    </view>
+  </view>
+
+  <!-- 液态玻璃底栏设置 -->
+  <view class="menu-group glass-panel">
+    <view class="menu-item menu-item-switch">
+      <text class="menu-icon">▦</text>
+      <text class="menu-label">液态玻璃底栏</text>
+      <switch checked="{{glassOn}}" bindchange="onToggleGlass" color="#6951FF" />
+    </view>
+    <view class="glass-level-row" wx:if="{{glassOn}}">
+      <text class="glass-level-label">透明度</text>
+      <view class="glass-level-group">
+        <view class="glass-level {{level === 'high' ? 'active' : ''}}" data-level="high" bindtap="onSelectLevel">高</view>
+        <view class="glass-level {{level === 'mid' ? 'active' : ''}}" data-level="mid" bindtap="onSelectLevel">中</view>
+        <view class="glass-level {{level === 'low' ? 'active' : ''}}" data-level="low" bindtap="onSelectLevel">低</view>
+      </view>
+    </view>
+    <text class="glass-setting-tip" wx:if="{{glassOn}}">越高越透明、越低越模糊；安卓端自动降级为半透明质感。</text>
+    <text class="glass-setting-tip" wx:else>已关闭：底栏为纯色实底，性能最佳。</text>
+  </view>
+
+  <view class="glass-copyright">{{copyright}}</view>
+</view>

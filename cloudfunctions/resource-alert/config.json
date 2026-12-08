@@ -1,0 +1,19 @@
+{
+  "triggers": [
+    {
+      "name": "dailyResourceAlert",
+      "type": "timer",
+      "config": "0 0 9 * * * *"
+    },
+    {
+      "name": "activityRemindCheck",
+      "type": "timer",
+      "config": "0 */30 * * * * *"
+    }
+  ],
+  "permissions": {
+    "openapi": [
+      "subscribeMessage.send"
+    ]
+  }
+}

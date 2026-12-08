@@ -1,0 +1,30 @@
+<!--components/banner/banner.wxml - 全屏Banner轮播-->
+<view class="banner-wrap">
+  <swiper
+    class="banner-swiper"
+    autoplay="{{true}}"
+    interval="5000"
+    duration="600"
+    circular="{{true}}"
+    indicator-dots="{{banners.length > 1}}"
+    indicator-color="rgba(255,255,255,0.2)"
+    indicator-active-color="#5AE6FF"
+    bindchange="onSwiperChange"
+  >
+    <swiper-item wx:for="{{banners}}" wx:key="_id" bindtap="onTap" data-item="{{item}}">
+      <view class="banner-item">
+        <image class="banner-img" src="{{item.image}}" mode="aspectFill" lazy-load binderror="onImgError" data-index="{{index}}"></image>
+        <view class="banner-mask"></view>
+        <view class="banner-text">
+          <text class="banner-title">{{item.title}}</text>
+          <text class="banner-subtitle" wx:if="{{item.subtitle}}">{{item.subtitle}}</text>
+        </view>
+      </view>
+    </swiper-item>
+    <swiper-item wx:if="{{banners.length === 0}}">
+      <view class="banner-placeholder">
+        <text class="placeholder-text">归环攻略组</text>
+      </view>
+    </swiper-item>
+  </swiper>
+</view>

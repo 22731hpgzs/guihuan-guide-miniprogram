@@ -1,0 +1,44 @@
+<!--custom-tab-bar/index.wxml - 酷安风格液态玻璃自定义底栏-->
+<!--
+  结构：
+    .tabbar-wrap  → 固定容器（全宽 + 底部安全区 padding）
+    .tabbar       → 悬浮玻璃卡片（圆角 + 左右 margin + 毛玻璃 + 投影）
+    .tabbar-inner → 5 个 tab-item 横向均分
+  类名：
+    glass/glass-off → 玻璃开/关（lv-*、android-deg 仅在玻璃开启时挂载，
+                       避免特异性覆盖导致关闭态残留玻璃样式）
+    lv-high/mid/low → 三档透明度
+    android-deg     → 安卓降级
+  交互：
+    点击无任何动画反馈（已移除 hover-class 按压缩放、选中态过渡 transition），
+    仅切换页面；选中态静态高亮（渐变圆底 / 小白条 / 品牌色文字）正常显示
+    switching → 跳转进行中的 tab（半透明加载反馈，防止误以为点击无效）
+    aria-*   → 无障碍标注（tab 语义 + 选中态，供屏幕阅读器/键盘辅助访问）
+-->
+<view class="tabbar-wrap {{glassOn ? 'wrap-glass' : 'wrap-off'}}" style="padding-bottom:calc({{glassOn ? 12 : 0}}rpx + {{safeBottom}}px)">
+  <view class="tabbar {{glassOn ? 'glass' : 'glass-off'}}{{glassOn ? ' lv-' + level : ''}}{{glassOn && isAndroid ? ' android-deg' : ''}}">
+    <view class="tabbar-inner">
+      <view
+        class="tab-item {{selected === index ? 'active' : ''}}{{switching === index ? ' switching' : ''}}"
+        wx:for="{{list}}"
+        wx:key="pagePath"
+        data-index="{{index}}"
+        bindtap="onTap"
+        aria-role="tab"
+        aria-label="{{item.text}}"
+        aria-selected="{{selected === index}}"
+      >
+        <view class="tab-icon-wrap">
+          <image
+            class="tab-icon"
+            src="/images/tab/{{selected === index ? item.activeIcon : item.icon}}.png"
+            mode="aspectFit"
+          ></image>
+        </view>
+        <text class="tab-text">{{item.text}}</text>
+        <!-- 选中态指示器：小白条 -->
+        <view class="tab-indicator" wx:if="{{selected === index}}"></view>
+      </view>
+    </view>
+  </view>
+</view>

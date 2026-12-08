@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "Wiki百科",
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "status-view": "/components/status-view/status-view"
+  }
+}

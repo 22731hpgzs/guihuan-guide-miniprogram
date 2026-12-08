@@ -1,0 +1,24 @@
+<!--components/skeleton/skeleton.wxml - 骨架屏-->
+<view class="skeleton-wrap">
+  <block wx:if="{{type==='card'}}">
+    <view class="sk-card" wx:for="{{count}}" wx:key="*this">
+      <view class="skeleton sk-cover"></view>
+      <view class="sk-body">
+        <view class="skeleton sk-title"></view>
+        <view class="skeleton sk-text"></view>
+      </view>
+    </view>
+  </block>
+  <block wx:elif="{{type==='list'}}">
+    <view class="sk-list-item" wx:for="{{count}}" wx:key="*this">
+      <view class="skeleton sk-avatar"></view>
+      <view class="sk-body">
+        <view class="skeleton sk-title"></view>
+        <view class="skeleton sk-text"></view>
+      </view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="skeleton sk-block" wx:for="{{count}}" wx:key="*this"></view>
+  </block>
+</view>

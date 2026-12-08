@@ -1,0 +1,261 @@
+/* custom-tab-bar/index.wxss - 酷安风格液态玻璃自定义底栏（v3 视觉优化）
+   设计要点：
+     1. 玻璃开启：悬浮圆角卡片 + 毛玻璃 + 顶部细高光 + 柔和投影
+     2. 图标：未选中灰化半透明（贴近原生质感），选中态彩色 + 品牌渐变圆底，
+        告别"白圆底 + 实心圆"的圆套圆问题
+     3. 关闭玻璃：一键恢复原生 tabBar 样式（全宽贴底、纯白实底、顶部分割线、
+        无指示器无底座），切换干净利落
+     4. 三档透明度 high/mid/low：越高越透越模糊
+     5. 安卓降级：去 backdrop-filter，半透明底 + 高光边框 + 投影，不依赖模糊
+     6. 安全区：env/constant(safe-area-inset-bottom) + JS safeBottom 三重兜底
+*/
+
+/* ===== 固定容器 ===== */
+.tabbar-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 950;
+  /* 开关切换时容器内缩/贴底平滑过渡 */
+  transition: padding 0.3s ease;
+}
+
+/* 玻璃态：左右留白（底部悬浮空隙由内联 padding-bottom 提供） */
+.tabbar-wrap.wrap-glass {
+  padding: 8rpx 24rpx 0;
+}
+
+/* 关闭态：全宽贴底（模拟原生 tabBar）
+   白底延伸到底部安全区，不留页面底色；关闭瞬间完成，干净利落 */
+.tabbar-wrap.wrap-off {
+  padding: 0;
+  background: #FFFFFF;
+  transition: none;
+}
+
+/* ===== 悬浮玻璃卡片 ===== */
+.tabbar {
+  position: relative;
+  border-radius: 36rpx;
+  overflow: hidden;
+  /* 玻璃描边：上缘高光白边，让卡片边缘"透光"清晰自然 */
+  border: 1rpx solid rgba(255, 255, 255, 0.70);
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(56rpx) saturate(210%);
+  backdrop-filter: blur(56rpx) saturate(210%);
+  box-shadow:
+    0 24rpx 64rpx rgba(31, 34, 64, 0.12),
+    0 8rpx 20rpx rgba(31, 34, 64, 0.07),
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.90);
+  transition: background 0.3s ease, border-radius 0.3s ease,
+              box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+/* 顶部细高光（玻璃上缘反光，裁切进圆角内） */
+.tabbar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 2rpx;
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(255, 255, 255, 0) 100%);
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* 玻璃表面反光：上缘亮部渐变，模拟真实玻璃透光，兼容无 brightness 内核 */
+.tabbar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48%;
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, 0.34),
+    rgba(255, 255, 255, 0));
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ===== 关闭玻璃：恢复原生 tabBar 样式（纯白不透明，彻底去玻璃） ===== */
+.glass-off {
+  border-radius: 0;
+  border: none;
+  background: #FFFFFF;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border-top: 1rpx solid rgba(0, 0, 0, 0.05);
+  /* 关闭瞬间完成，无圆角/投影/沉底过渡 */
+  transition: none;
+}
+.glass-off::before,
+.glass-off::after {
+  display: none;
+}
+/* 关闭态 = 原生观感：选中图标不再有渐变圆底 / 放大 / 高光 */
+.glass-off .tab-item.active .tab-icon-wrap {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+/* 未选中图标也恢复原图原色全不透明（原生 tabBar 无灰化半透明） */
+.glass-off .tab-icon {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+.glass-off .tab-item.active .tab-icon {
+  filter: none;
+  opacity: 1;
+  transform: none;
+}
+
+/* ===== Tab 内容区 ===== */
+.tabbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  height: 100rpx;
+  padding: 8rpx 0;
+  position: relative;
+  z-index: 2;
+}
+
+/* ===== 单个 Tab ===== */
+.tab-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  height: 100%;
+  position: relative;
+}
+
+/* 选中态指示器：底部小白条（仅玻璃态显示，切换瞬间完成，无过渡动画） */
+.tab-indicator {
+  width: 18rpx;
+  height: 4rpx;
+  border-radius: 2rpx;
+  background: rgba(105, 81, 255, 0.55);
+  margin-top: 2rpx;
+}
+.tab-item.active .tab-indicator {
+  width: 26rpx;
+  background: #6951FF;
+}
+.glass-off .tab-indicator {
+  display: none;
+}
+
+/* 图标容器：未选中完全透明，选中态出现品牌渐变圆底（静态高亮，无过渡动画） */
+.tab-icon-wrap {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+.tab-item.active .tab-icon-wrap {
+  background: linear-gradient(135deg,
+    rgba(105, 81, 255, 0.20),
+    rgba(90, 230, 255, 0.12));
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.6),
+    0 4rpx 14rpx rgba(105, 81, 255, 0.16);
+  transform: scale(1.06);
+}
+
+/* 图标：未选中灰化半透明，选中恢复彩色原图（静态切换，无过渡动画） */
+.tab-icon {
+  width: 42rpx;
+  height: 42rpx;
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.tab-item.active .tab-icon {
+  opacity: 1;
+  filter: none;
+  transform: scale(1.04);
+}
+
+.tab-text {
+  font-size: 20rpx;
+  line-height: 1.2;
+  color: #8A93A6;
+  letter-spacing: 0.5rpx;
+}
+.tab-item.active .tab-text {
+  color: #6951FF;
+  font-weight: 600;
+}
+
+/* 关闭态：原生灰字 */
+.glass-off .tab-text {
+  color: #7A7E83;
+}
+.glass-off .tab-item.active .tab-text {
+  color: #6951FF;
+}
+
+/* 按压反馈已移除：点击导航栏整体/图标/标签均无缩放、位移、透明度、高亮动画
+   （原 hover-class="tab-press" 与 .tab-press 规则一并删除） */
+
+/* ===== 跳转加载态（switching） =====
+   跳转进行中：目标项图标与文字半透明，告知用户"点击已生效，正在切换"；
+   仅临时态，不改变默认视觉。特异性说明：本组规则与 .tab-item.active .tab-icon
+   同为 0,2,1，但位于其后，故跳转期间选中项同样呈现加载反馈 */
+.tab-item.switching .tab-icon,
+.tab-item.switching .tab-text {
+  opacity: 0.45;
+}
+/* 关闭态补一条（覆盖 .glass-off .tab-item.active .tab-icon 的 0,3,1 特异性），
+   保证玻璃开/关两种模式下加载反馈一致 */
+.glass-off .tab-item.switching .tab-icon,
+.glass-off .tab-item.switching .tab-text {
+  opacity: 0.45;
+}
+
+/* ================= 三档透明度 =================
+   high：最通透（底色更透、模糊更大）
+   mid ：默认平衡
+   low ：偏实（底色更白、模糊更小） */
+.glass.lv-high {
+  background: rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(72rpx) saturate(230%);
+  backdrop-filter: blur(72rpx) saturate(230%);
+}
+.glass.lv-mid {
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(56rpx) saturate(210%);
+  backdrop-filter: blur(56rpx) saturate(210%);
+}
+.glass.lv-low {
+  background: rgba(255, 255, 255, 0.62);
+  -webkit-backdrop-filter: blur(32rpx) saturate(175%);
+  backdrop-filter: blur(32rpx) saturate(175%);
+}
+
+/* ================= 安卓降级 =================
+   去 backdrop-filter，半透明白底 + 高光边框 + 投影模拟玻璃 */
+.android-deg.glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1rpx solid rgba(255, 255, 255, 0.80);
+  box-shadow:
+    0 12rpx 36rpx rgba(31, 34, 64, 0.16),
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.95);
+}
+.android-deg.glass.lv-high { background: rgba(250, 251, 253, 0.66); }
+.android-deg.glass.lv-mid  { background: rgba(250, 251, 253, 0.78); }
+.android-deg.glass.lv-low  { background: rgba(250, 251, 253, 0.88); }

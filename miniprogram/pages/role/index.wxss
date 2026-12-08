@@ -1,0 +1,255 @@
+/* pages/role/index.wxss - 颂灵者图鉴（归环风格） */
+.page { padding: 0 0 calc(140rpx + env(safe-area-inset-bottom)); }
+
+/* 顶部状态栏占位（动态高度） */
+.status-bar { height: 20px; }
+
+/* ===== 顶部 LOGO 头 ===== */
+.role-header {
+  display: flex; align-items: center; gap: 20rpx;
+  padding: 20rpx 24rpx 12rpx;
+}
+.role-logo { width: 280rpx; height: 60rpx; flex-shrink: 0; }
+
+/* ===== 角色面板 ===== */
+.role-panel { margin: 16rpx 24rpx; padding: 24rpx 24rpx 28rpx; }
+.panel-header {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 18rpx;
+}
+.panel-title { font-size: 36rpx; font-weight: 800; color: #1F2240; letter-spacing: 1rpx; }
+.panel-version { font-size: 22rpx; color: #66718B; }
+
+/* iCON 行 */
+.hex-scroll { width: 100%; white-space: nowrap; }
+.hex-list { display: inline-flex; gap: 24rpx; padding: 8rpx 4rpx 12rpx; }
+.hex-item {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 10rpx;
+  opacity: 0.72; transition: opacity 0.3s;
+}
+.hex-item.active { opacity: 1; }
+.hex-portrait {
+  width: 124rpx; height: 124rpx; border-radius: 50%;
+  border: 4rpx solid transparent;
+  background: #EEF1F8;
+}
+.hex-item.active .hex-portrait {
+  border-color: #6951FF;
+  box-shadow: 0 0 24rpx rgba(105,81,255,0.45);
+}
+.hex-badge {
+  position: absolute; top: 0; left: -4rpx;
+  font-size: 18rpx; font-weight: 800;
+  padding: 4rpx 14rpx; border-radius: var(--card-radius-xs);
+  letter-spacing: 1rpx; color: #FFFFFF;
+  background: linear-gradient(135deg, #6951FF 0%, #3FAAF0 60%, #5AE6FF 100%);
+  border: 1rpx solid #E6D088;
+  box-shadow: 0 2rpx 8rpx rgba(105,81,255,0.4);
+}
+.hex-name { font-size: 22rpx; color: #3D4A66; max-width: 124rpx; }
+.hex-item.active .hex-name { color: #6951FF; font-weight: 600; }
+
+/* 主视觉（深色英雄区） */
+.role-hero {
+  position: relative; margin-top: 16rpx;
+  height: 600rpx; border-radius: var(--card-radius); overflow: hidden;
+  border: var(--card-border);
+}
+.role-hero-img { width: 100%; height: 100%; }
+.role-hero-mask {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 80%;
+  background: linear-gradient(180deg, transparent 0%, rgba(13,15,32,0.96) 90%);
+}
+.role-hero-info { position: absolute; bottom: 90rpx; left: 28rpx; right: 28rpx; }
+.role-hero-rank-row { display: flex; align-items: center; gap: 16rpx; margin-top: 14rpx; }
+.rank-badge {
+  width: 80rpx; height: 80rpx; line-height: 80rpx; text-align: center;
+  background: linear-gradient(135deg, #6951FF 0%, #3FAAF0 60%, #5AE6FF 100%);
+  color: #FFFFFF; font-size: 52rpx; font-weight: 900;
+  border-radius: var(--card-radius);
+  border: 1rpx solid #E6D088;
+  box-shadow: 0 4rpx 16rpx rgba(105,81,255,0.5);
+}
+.rank-tag-row { display: flex; gap: 12rpx; flex-wrap: wrap; flex: 1; }
+.role-tag {
+  font-size: 25rpx; font-weight: 700;
+  padding: 10rpx 24rpx; border-radius: 20rpx;
+  letter-spacing: 1rpx;
+  background: rgba(13,15,32,0.6);
+  border: 1rpx solid rgba(255,255,255,0.25);
+  color: #F7F9FF;
+  text-shadow: 0 2rpx 8rpx rgba(0,0,0,0.8);
+  backdrop-filter: blur(12rpx);
+  -webkit-backdrop-filter: blur(12rpx);
+}
+.element-tag {
+  color: #5AE6FF; border-color: rgba(90,230,255,0.6);
+  background: rgba(20,44,86,0.65);
+}
+.faction-tag { color: #EAF2FF; }
+.position-tag {
+  color: #C9B8FF; border-color: rgba(167,139,255,0.6);
+  background: rgba(46,28,86,0.65);
+}
+
+/* 元素色调徽章 */
+.element-light { color: #FFE066 !important; border-color: rgba(255,224,102,0.6) !important; background: rgba(255,224,102,0.22) !important; }
+.element-geo { color: #FFD180 !important; border-color: rgba(255,209,128,0.6) !important; background: rgba(255,209,128,0.22) !important; }
+.element-cryo { color: #C6E6FF !important; border-color: rgba(176,224,255,0.6) !important; background: rgba(176,224,255,0.22) !important; }
+.element-dark { color: #D3A8FF !important; border-color: rgba(200,148,255,0.6) !important; background: rgba(200,148,255,0.22) !important; }
+.element-fire { color: #FF9E9E !important; border-color: rgba(255,136,136,0.6) !important; background: rgba(255,136,136,0.22) !important; }
+.element-hydro { color: #A5E2FF !important; border-color: rgba(136,216,255,0.6) !important; background: rgba(136,216,255,0.22) !important; }
+
+.role-hero-name { font-size: 54rpx; font-weight: 800; color: #F7F9FF; display: block; }
+.role-hero-name-en { font-size: 24rpx; color: #AAB8DE; letter-spacing: 2rpx; display: block; margin-top: 4rpx; }
+.role-hero-desc { font-size: 26rpx; color: #C5CFE4; line-height: 1.6; margin-top: 14rpx; display: block; }
+.role-hero-spirit {
+  display: flex; align-items: center; gap: 12rpx; margin-top: 16rpx;
+  padding-top: 14rpx; border-top: 1rpx solid rgba(255,255,255,0.1);
+}
+.spirit-label {
+  font-size: 22rpx; color: #C5CFE4;
+  background: rgba(13,15,32,0.45); border-radius: var(--card-radius-sm);
+  padding: 4rpx 14rpx;
+}
+.spirit-name {
+  font-size: 25rpx; color: #C9B8FF; font-weight: 700;
+  text-shadow: 0 2rpx 6rpx rgba(0,0,0,0.7);
+}
+.role-hero-btn {
+  position: absolute; bottom: 24rpx; right: 24rpx;
+  font-size: 24rpx; color: #FFFFFF; font-weight: 600;
+  background: linear-gradient(90deg, #7D58FD 0%, #3FAAF0 50%, #0ECBE6 100%);
+  border: var(--card-border);
+  border-radius: 999rpx; padding: 14rpx 30rpx;
+  box-shadow: 0 6rpx 18rpx rgba(20,30,90,0.4);
+  letter-spacing: 1rpx;
+}
+
+/* ===== 4 个动作按钮（白卡金边） ===== */
+.role-action-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 14rpx; margin-top: 20rpx;
+}
+.role-action {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 24rpx 0; gap: 10rpx;
+  border-radius: var(--card-radius);
+  background: #FFFFFF;
+  border: var(--card-border);
+}
+.role-action-icon {
+  font-size: 36rpx; color: #6951FF;
+  background: linear-gradient(135deg, #6951FF, #5A6CD6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.role-action-text { font-size: 26rpx; color: #1F2240; font-weight: 600; }
+
+/* ===== 筛选栏 ===== */
+.filter-bar {
+  margin: 0 24rpx 16rpx;
+  padding: 16rpx 20rpx;
+  display: flex; align-items: center;
+  flex-wrap: wrap; gap: 12rpx;
+  border-radius: var(--card-radius);
+}
+.filter-label { font-size: 22rpx; color: #66718B; margin-right: 6rpx; }
+.filter-chip {
+  display: inline-block; font-size: 24rpx; color: #4A5568;
+  padding: 8rpx 24rpx;
+  border: 1rpx solid rgba(31,34,64,0.12); border-radius: 999rpx;
+  font-weight: 500;
+  background: #FFFFFF;
+}
+.filter-chip.active {
+  color: #FFFFFF; border-color: #6951FF;
+  background: linear-gradient(90deg, #6951FF 0%, #3FAAF0 60%, #5AE6FF 100%);
+  box-shadow: 0 4rpx 12rpx rgba(105,81,255,0.3);
+}
+.filter-chip.element-light.active { color: #5A3A00; border-color: #FFE066; background: #FFE066; }
+.filter-chip.element-geo.active { color: #5A3A00; border-color: #FFD180; background: #FFD180; }
+.filter-chip.element-cryo.active { color: #1A3A5A; border-color: #B0E0FF; background: #B0E0FF; }
+.filter-chip.element-dark.active { color: #3A1A5A; border-color: #C894FF; background: #C894FF; }
+.filter-chip.element-fire.active { color: #5A1A1A; border-color: #FF8888; background: #FF8888; }
+.filter-chip.element-hydro.active { color: #1A3A5A; border-color: #88D8FF; background: #88D8FF; }
+
+.section-title-wrap {
+  padding: 16rpx 24rpx 16rpx;
+}
+.section-title { font-size: 30rpx; font-weight: 700; color: #1F2240; }
+
+/* ===== 全角色网格 ===== */
+.role-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 20rpx; padding: 0 24rpx;
+}
+.role-tile {
+  border-radius: var(--card-radius); overflow: hidden;
+  background: #FFFFFF;
+  border: var(--card-border);
+  box-shadow: 0 6rpx 18rpx rgba(31,34,64,0.06);
+}
+.tile-cover {
+  position: relative; width: 100%; height: 360rpx; overflow: hidden;
+}
+.tile-img { width: 100%; height: 100%; background: #EEF1F8; }
+.tile-element-badge {
+  position: absolute; top: 12rpx; left: 12rpx;
+  font-size: 22rpx; font-weight: 800;
+  padding: 4rpx 14rpx; border-radius: var(--card-radius-xs);
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(10rpx);
+  color: #1F2240;
+  border: 1rpx solid rgba(207,189,151,0.8);
+}
+.element-bg-light { background: rgba(255,224,102,0.92); color: #5A3A00; }
+.element-bg-geo { background: rgba(255,209,128,0.92); color: #5A3A00; }
+.element-bg-cryo { background: rgba(176,224,255,0.92); color: #1A3A5A; }
+.element-bg-dark { background: rgba(200,148,255,0.92); color: #3A1A5A; }
+.element-bg-fire { background: rgba(255,136,136,0.92); color: #5A1A1A; }
+.element-bg-hydro { background: rgba(136,216,255,0.92); color: #1A3A5A; }
+
+.tile-up-badge {
+  position: absolute; top: 12rpx; right: 12rpx;
+  font-size: 18rpx; font-weight: 800;
+  padding: 4rpx 12rpx; border-radius: var(--card-radius-xs);
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #6951FF 0%, #3FAAF0 60%, #5AE6FF 100%);
+  border: 1rpx solid #E6D088;
+}
+
+.tile-info {
+  padding: 16rpx 18rpx;
+}
+.tile-name { font-size: 30rpx; color: #1F2240; font-weight: 700; display: block; }
+.tile-tags { display: flex; gap: 10rpx; margin-top: 10rpx; flex-wrap: wrap; }
+.tile-tag {
+  font-size: 20rpx; font-weight: 600;
+  padding: 5rpx 14rpx; border-radius: var(--card-radius-xs);
+  background: #F2F4FA;
+  color: #4A5568;
+  border: 1rpx solid rgba(31,34,64,0.08);
+}
+.tile-tag.element-light { color: #B98A00; background: rgba(255,224,102,0.25); border-color: rgba(255,224,102,0.5); }
+.tile-tag.element-geo { color: #B9770A; background: rgba(255,209,128,0.25); border-color: rgba(255,209,128,0.5); }
+.tile-tag.element-cryo { color: #3D7CB8; background: rgba(176,224,255,0.25); border-color: rgba(176,224,255,0.5); }
+.tile-tag.element-dark { color: #8A5AC8; background: rgba(200,148,255,0.25); border-color: rgba(200,148,255,0.5); }
+.tile-tag.element-fire { color: #C84A4A; background: rgba(255,136,136,0.25); border-color: rgba(255,136,136,0.5); }
+.tile-tag.element-hydro { color: #2E8FC4; background: rgba(136,216,255,0.25); border-color: rgba(136,216,255,0.5); }
+
+.tile-cover-skeleton { width: 100%; height: 360rpx; border-radius: 0; }
+
+/* ===== 空状态 ===== */
+.empty-tip { padding: 120rpx 0; display: flex; flex-direction: column; align-items: center; gap: 16rpx; }
+.empty-icon { font-size: 64rpx; opacity: 0.5; color: #6951FF; }
+.empty-text { font-size: 26rpx; color: #66718B; }
+
+/* ===== 动画与按压反馈 ===== */
+/* .fade-up / hexGlow 已收敛至 app.wxss 全局定义 */
+
+.press-scale { transform: scale(0.97); opacity: 0.85; transition: transform 0.12s ease; }
+
+.hover-press { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.role-tile { transition: transform 0.2s ease; }
+.role-tile:hover { transform: translateY(-2rpx); }

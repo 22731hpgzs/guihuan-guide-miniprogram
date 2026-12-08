@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>归环攻略组 - 地图打点后台</title>
+<style>
+/* ==================== 全局重置与变量 ==================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg-start: #0E1018;
+  --bg-end: #141625;
+  --bg-deep: #0A0C14;
+  --primary: #7BD3FF;
+  --secondary: #A78BFF;
+  --silver: #E8F0FF;
+  --title: #F7F9FF;
+  --text: #B8C2D8;
+  --caption: #6E7A94;
+  --glass-bg: rgba(255,255,255,0.06);
+  --glass-bg-mid: rgba(255,255,255,0.09);
+  --glass-border: rgba(255,255,255,0.18);
+  --glass-flow: rgba(123,211,255,0.35);
+  --danger: #FF6B6B;
+  --success: #4CAF50;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: linear-gradient(180deg, var(--bg-start) 0%, var(--bg-end) 100%);
+  background-attachment: fixed;
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ==================== 液态玻璃面板 ==================== */
+.glass-panel {
+  background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.08) 100%);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.15);
+  position: relative;
+  overflow: hidden;
+}
+.glass-panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--glass-flow) 50%, transparent 100%);
+  animation: flowLine 12s linear infinite;
+}
+@keyframes flowLine {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* ==================== 布局 ==================== */
+.app { display: flex; height: 100vh; }
+.sidebar {
+  width: 380px;
+  min-width: 380px;
+  padding: 20px;
+  overflow-y: auto;
+  border-right: 1px solid rgba(255,255,255,0.05);
+}
+.main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ==================== 头部 ==================== */
+.app-header {
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.app-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--title);
+}
+.app-title span { color: var(--primary); }
+.header-actions { display: flex; gap: 12px; }
+
+/* ==================== 按钮 ==================== */
+.btn {
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s ease-in;
+  font-family: inherit;
+}
+.btn-primary {
+  background: linear-gradient(135deg, rgba(123,211,255,0.15), rgba(123,211,255,0.05));
+  border: 1px solid rgba(123,211,255,0.5);
+  color: var(--primary);
+  box-shadow: 0 0 20px rgba(123,211,255,0.15);
+}
+.btn-primary:hover { background: rgba(123,211,255,0.2); }
+.btn-primary:active { transform: scale(0.96); }
+.btn-secondary {
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  color: var(--text);
+}
+.btn-secondary:hover { border-color: var(--primary); color: var(--primary); }
+.btn-danger {
+  background: rgba(255,107,107,0.1);
+  border: 1px solid rgba(255,107,107,0.3);
+  color: var(--danger);
+}
+.btn-danger:hover { background: rgba(255,107,107,0.2); }
+.btn-sm { padding: 6px 14px; font-size: 12px; }
+
+/* ==================== 表单 ==================== */
+.form-group { margin-bottom: 16px; }
+.form-label {
+  display: block;
+  font-size: 13px;
+  color: var(--silver);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  color: var(--silver);
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: rgba(123,211,255,0.4);
+}
+.form-input.error { border-color: var(--danger); }
+.form-textarea { min-height: 80px; resize: vertical; }
+.form-select option { background: var(--bg-end); color: var(--silver); }
+.form-row { display: flex; gap: 12px; }
+.form-row .form-group { flex: 1; }
+.error-msg { color: var(--danger); font-size: 12px; margin-top: 4px; display: none; }
+.error-msg.show { display: block; }
+.checkbox-group { display: flex; align-items: center; gap: 8px; }
+.checkbox-group input[type="checkbox"] {
+  width: 18px; height: 18px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.checkbox-group label { font-size: 14px; color: var(--text); cursor: pointer; }
+
+/* ==================== 地图画布区 ==================== */
+.map-container {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-deep);
+}
+.map-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+.map-toolbar {
+  position: absolute;
+  top: 16px; right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 10;
+}
+.tool-btn {
+  width: 44px; height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+}
+.map-info {
+  position: absolute;
+  bottom: 16px; left: 16px;
+  padding: 12px 18px;
+  font-size: 12px;
+  color: var(--caption);
+  z-index: 10;
+}
+.map-info span { color: var(--primary); }
+.upload-hint {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--caption);
+  pointer-events: none;
+}
+.upload-hint .hint-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
+
+/* ==================== 点位列表 ==================== */
+.marker-list {
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 12px;
+}
+.marker-item {
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.marker-item .marker-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  margin-right: 10px;
+  box-shadow: 0 0 8px rgba(123,211,255,0.5);
+  flex-shrink: 0;
+}
+.marker-item .marker-name { flex: 1; color: var(--silver); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marker-item .marker-coords { color: var(--caption); font-size: 11px; margin-right: 10px; }
+.marker-item .marker-del {
+  color: var(--danger);
+  cursor: pointer;
+  padding: 4px 8px;
+  font-size: 16px;
+}
+.marker-count { font-size: 12px; color: var(--caption); margin-top: 8px; }
+
+/* ==================== 分区标题 ==================== */
+.section-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--title);
+  margin-bottom: 14px;
+  padding-left: 10px;
+  border-left: 3px solid var(--primary);
+}
+.sidebar-section { margin-bottom: 24px; }
+
+/* ==================== Toast ==================== */
+.toast {
+  position: fixed;
+  top: 24px; left: 50%;
+  transform: translateX(-50%) translateY(-100px);
+  padding: 12px 28px;
+  border-radius: 12px;
+  font-size: 14px;
+  z-index: 9999;
+  transition: transform 0.3s ease;
+  pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+.toast.success { background: rgba(76,175,80,0.2); border: 1px solid rgba(76,175,80,0.4); color: var(--success); }
+.toast.error { background: rgba(255,107,107,0.2); border: 1px solid rgba(255,107,107,0.4); color: var(--danger); }
+.toast.info { background: rgba(123,211,255,0.15); border: 1px solid rgba(123,211,255,0.4); color: var(--primary); }
+
+/* ==================== 滚动条 ==================== */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(123,211,255,0.3); }
+
+/* ==================== 标签页 ==================== */
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+.tab {
+  flex: 1;
+  padding: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--caption);
+  background: rgba(255,255,255,0.03);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.tab.active {
+  color: var(--primary);
+  background: rgba(123,211,255,0.1);
+  border: 1px solid rgba(123,211,255,0.3);
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ==================== 左侧侧边栏 ==================== -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="section-title">地图配置</div>
+      <div class="form-group">
+        <label class="form-label">底图图片</label>
+        <input type="file" id="mapImageInput" accept="image/*" class="form-input" style="padding:8px">
+        <div class="error-msg" id="imgError">请上传底图</div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">区域ID</label>
+          <input type="text" id="regionId" class="form-input" value="region_default" placeholder="如 region_mengde">
+        </div>
+        <div class="form-group">
+          <label class="form-label">游戏版本</label>
+          <input type="text" id="gameVersion" class="form-input" value="v2.1.0" placeholder="如 v2.1.0">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">底图宽度(px)</label>
+          <input type="number" id="worldWidth" class="form-input" value="4096" placeholder="底图原始宽度">
+        </div>
+        <div class="form-group">
+          <label class="form-label">底图高度(px)</label>
+          <input type="number" id="worldHeight" class="form-input" value="4096" placeholder="底图原始高度">
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-title">点位表单</div>
+      <div class="form-group">
+        <label class="form-label">点位名称 *</label>
+        <input type="text" id="markerTitle" class="form-input" placeholder="输入点位名称" maxlength="50">
+        <div class="error-msg" id="titleError">请输入点位名称</div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">图层</label>
+          <select id="markerLayer" class="form-select">
+            <option value="chest">宝箱</option>
+            <option value="quest">任务</option>
+            <option value="material">材料</option>
+            <option value="teleport">传送点</option>
+            <option value="collectible">收集品</option>
+            <option value="other">其他</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">状态</label>
+          <select id="markerStatus" class="form-select">
+            <option value="published">已发布</option>
+            <option value="draft">草稿</option>
+            <option value="deprecated">已过期</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">像素坐标 X（点击地图自动填充）</label>
+        <input type="number" id="markerX" class="form-input" placeholder="底图像素X坐标">
+        <div class="error-msg" id="xError">坐标无效</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">像素坐标 Y（点击地图自动填充）</label>
+        <input type="number" id="markerY" class="form-input" placeholder="底图像素Y坐标">
+        <div class="error-msg" id="yError">坐标无效</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">经纬度（自动转换，WGS84）</label>
+        <div class="form-row">
+          <input type="number" id="markerLon" class="form-input" placeholder="经度" step="any">
+          <input type="number" id="markerLat" class="form-input" class="form-input" placeholder="纬度" step="any">
+        </div>
+        <div class="error-msg" id="coordError">经度-180~180，纬度-85~85</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">描述</label>
+        <textarea id="markerDesc" class="form-textarea" placeholder="点位描述（可选）" maxlength="500"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">关联攻略ID</label>
+        <input type="text" id="markerArticle" class="form-input" placeholder="可选">
+      </div>
+      <div class="form-group checkbox-group">
+        <input type="checkbox" id="markerSpoiler">
+        <label for="markerSpoiler">剧透点位</label>
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:14px;" onclick="addMarker()">＋ 添加点位</button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-title">已添加点位 (<span id="markerCount">0</span>)</div>
+      <div class="marker-list" id="markerList"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-title">导出</div>
+      <div class="tabs">
+        <div class="tab active" onclick="setExportMode('incremental', this)">增量导出</div>
+        <div class="tab" onclick="setExportMode('full', this)">全量导出</div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:14px;margin-bottom:10px;" onclick="exportCSV()">📥 导出 CSV</div>
+      <button class="btn btn-secondary" style="width:100%;padding:12px;" onclick="clearAll()">🗑 清空全部点位</button>
+    </div>
+  </div>
+
+  <!-- ==================== 右侧地图区 ==================== -->
+  <div class="main-area">
+    <div class="app-header glass-panel" style="border-radius:0;border-left:none;border-right:none;border-top:none;">
+      <div class="app-title">归环<span>攻略组</span> · 地图打点工具</div>
+      <div class="header-actions">
+        <button class="btn btn-secondary btn-sm" onclick="zoomMap(1.2)">放大</button>
+        <button class="btn btn-secondary btn-sm" onclick="zoomMap(0.8)">缩小</button>
+        <button class="btn btn-secondary btn-sm" onclick="resetMapView()">重置视图</button>
+      </div>
+    </div>
+    <div class="map-container" id="mapContainer">
+      <canvas id="mapCanvas" class="map-canvas"></canvas>
+      <div class="upload-hint" id="uploadHint">
+        <div class="hint-icon">🗺️</div>
+        <div>请先在左侧上传地图底图</div>
+        <div style="font-size:12px;margin-top:8px;">上传后点击地图进行打点</div>
+      </div>
+      <div class="map-toolbar">
+        <div class="tool-btn glass-panel" onclick="zoomMap(1.2)" title="放大">＋</div>
+        <div class="tool-btn glass-panel" onclick="zoomMap(0.8)" title="缩小">－</div>
+        <div class="tool-btn glass-panel" onclick="resetMapView()" title="重置">⟲</div>
+      </div>
+      <div class="map-info glass-panel">
+        缩放: <span id="zoomLevel">100%</span> | 鼠标: <span id="mouseCoord">-</span> | 版本: <span id="versionDisplay">v2.1.0</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== 全局状态 ==================== */
+let mapImage = null;          // 底图Image对象
+let markers = [];             // 点位列表
+let mapScale = 1;             // 当前缩放
+let mapOffsetX = 0;           // 地图偏移X
+let mapOffsetY = 0;           // 地图偏移Y
+let isDragging = false;       // 是否拖拽中
+let dragStartX = 0, dragStartY = 0;
+let dragOffsetX = 0, dragOffsetY = 0;
+let exportMode = 'incremental'; // 导出模式
+let canvas, ctx;
+let selectedMarkerIdx = -1;
+
+const LAYER_COLORS = {
+  chest: '#FFD700', quest: '#7BD3FF', material: '#4CAF50',
+  teleport: '#A78BFF', collectible: '#FF6B6B', other: '#B8C2D8'
+};
+const LAYER_NAMES = {
+  chest: '宝箱', quest: '任务', material: '材料',
+  teleport: '传送点', collectible: '收集品', other: '其他'
+};
+
+/* ==================== 初始化 ==================== */
+window.onload = function() {
+  canvas = document.getElementById('mapCanvas');
+  ctx = canvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  setupCanvasEvents();
+  setupFormEvents();
+  drawMap();
+};
+
+function resizeCanvas() {
+  const container = document.getElementById('mapContainer');
+  canvas.width = container.clientWidth;
+  canvas.height = container.clientHeight;
+  drawMap();
+}
+
+/* ==================== 底图加载 ==================== */
+document.getElementById('mapImageInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      mapImage = img;
+      document.getElementById('uploadHint').style.display = 'none';
+      // 自动填充底图尺寸
+      document.getElementById('worldWidth').value = img.naturalWidth;
+      document.getElementById('worldHeight').value = img.naturalHeight;
+      resetMapView();
+      showToast('底图加载成功', 'success');
+    };
+    img.onerror = function() { showToast('图片加载失败', 'error'); };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+/* ==================== 画布事件 ==================== */
+function setupCanvasEvents() {
+  // 点击打点 / 拖拽
+  canvas.addEventListener('mousedown', function(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    isDragging = true;
+    dragStartX = x; dragStartY = y;
+    dragOffsetX = mapOffsetX; dragOffsetY = mapOffsetY;
+  });
+
+  canvas.addEventListener('mousemove', function(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // 鼠标坐标显示
+    if (mapImage) {
+      const worldX = Math.round((x - mapOffsetX) / mapScale);
+      const worldY = Math.round((y - mapOffsetY) / mapScale);
+      const lonLat = pixelToLonLat(worldX, worldY);
+      document.getElementById('mouseCoord').textContent =
+        `${worldX}, ${worldY} (${lonLat.lon.toFixed(4)}, ${lonLat.lat.toFixed(4)})`;
+    }
+
+    if (isDragging) {
+      mapOffsetX = dragOffsetX + (x - dragStartX);
+      mapOffsetY = dragOffsetY + (y - dragStartY);
+      drawMap();
+    }
+  });
+
+  canvas.addEventListener('mouseup', function(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const dx = Math.abs(x - dragStartX);
+    const dy = Math.abs(y - dragStartY);
+    isDragging = false;
+
+    // 拖拽距离小于5px视为点击
+    if (dx < 5 && dy < 5 && mapImage) {
+      handleCanvasClick(x, y);
+    }
+  });
+
+  canvas.addEventListener('mouseleave', function() { isDragging = false; });
+
+  // 滚轮缩放
+  canvas.addEventListener('wheel', function(e) {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    zoomAtPoint(factor, mx, my);
+  }, { passive: false });
+}
+
+/* ==================== 点击地图打点 ==================== */
+function handleCanvasClick(screenX, screenY) {
+  const worldX = Math.round((screenX - mapOffsetX) / mapScale);
+  const worldY = Math.round((screenY - mapOffsetY) / mapScale);
+  const w = parseInt(document.getElementById('worldWidth').value) || 4096;
+  const h = parseInt(document.getElementById('worldHeight').value) || 4096;
+
+  // 边界检查
+  if (worldX < 0 || worldY < 0 || worldX > w || worldY > h) {
+    showToast('点击位置超出底图范围', 'error');
+    return;
+  }
+
+  // 填充表单
+  document.getElementById('markerX').value = worldX;
+  document.getElementById('markerY').value = worldY;
+
+  // 自动转换经纬度
+  const lonLat = pixelToLonLat(worldX, worldY);
+  document.getElementById('markerLon').value = lonLat.lon.toFixed(6);
+  document.getElementById('markerLat').value = lonLat.lat.toFixed(6);
+
+  // 清除错误状态
+  clearErrors();
+  showToast(`坐标已填充: ${worldX}, ${worldY}`, 'info');
+}
+
+/* ==================== 表单事件 ==================== */
+function setupFormEvents() {
+  // 像素坐标输入时自动转换经纬度
+  document.getElementById('markerX').addEventListener('input', updateLonLatFromPixel);
+  document.getElementById('markerY').addEventListener('input', updateLonLatFromPixel);
+  // 经纬度输入时自动转换像素坐标
+  document.getElementById('markerLon').addEventListener('input', updatePixelFromLonLat);
+  document.getElementById('markerLat').addEventListener('input', updatePixelFromLonLat);
+  // 版本号变化更新显示
+  document.getElementById('gameVersion').addEventListener('input', function() {
+    document.getElementById('versionDisplay').textContent = this.value || 'v2.1.0';
+  });
+}
+
+function updateLonLatFromPixel() {
+  const x = parseFloat(document.getElementById('markerX').value);
+  const y = parseFloat(document.getElementById('markerY').value);
+  if (!isNaN(x) && !isNaN(y)) {
+    const lonLat = pixelToLonLat(x, y);
+    document.getElementById('markerLon').value = lonLat.lon.toFixed(6);
+    document.getElementById('markerLat').value = lonLat.lat.toFixed(6);
+  }
+}
+
+function updatePixelFromLonLat() {
+  const lon = parseFloat(document.getElementById('markerLon').value);
+  const lat = parseFloat(document.getElementById('markerLat').value);
+  if (!isNaN(lon) && !isNaN(lat)) {
+    // 坐标极值校验
+    if (lon < -180 || lon > 180) {
+      document.getElementById('coordError').classList.add('show');
+      document.getElementById('markerLon').classList.add('error');
+      return;
+    }
+    if (lat < -85 || lat > 85) {
+      document.getElementById('coordError').classList.add('show');
+      document.getElementById('markerLat').classList.add('error');
+      return;
+    }
+    document.getElementById('coordError').classList.remove('show');
+    document.getElementById('markerLon').classList.remove('error');
+    document.getElementById('markerLat').classList.remove('error');
+    const w = parseInt(document.getElementById('worldWidth').value) || 4096;
+    const pixel = lonLatToPixel(lon, lat, w);
+    document.getElementById('markerX').value = Math.round(pixel.x);
+    document.getElementById('markerY').value = Math.round(pixel.y);
+  }
+}
+
+/* ==================== 坐标转换（EPSG:4326 WGS84 ↔ 墨卡托像素） ==================== */
+function lonLatToPixel(lon, lat, worldSize) {
+  const clampedLat = Math.max(-85, Math.min(85, lat));
+  const x = ((lon + 180) / 360) * worldSize;
+  const latRad = (clampedLat * Math.PI) / 180;
+  const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * worldSize;
+  return { x, y };
+}
+
+function pixelToLonLat(px, py, worldSize) {
+  worldSize = worldSize || parseInt(document.getElementById('worldWidth').value) || 4096;
+  const lon = (px / worldSize) * 360 - 180;
+  const n = Math.PI - (2 * Math.PI * py) / worldSize;
+  const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+  return { lon, lat };
+}
+
+/* ==================== 添加点位 ==================== */
+function addMarker() {
+  const title = document.getElementById('markerTitle').value.trim();
+  const x = parseFloat(document.getElementById('markerX').value);
+  const y = parseFloat(document.getElementById('markerY').value);
+  const layer = document.getElementById('markerLayer').value;
+  const status = document.getElementById('markerStatus').value;
+  const desc = document.getElementById('markerDesc').value.trim();
+  const articleId = document.getElementById('markerArticle').value.trim();
+  const isSpoiler = document.getElementById('markerSpoiler').checked;
+  const regionId = document.getElementById('regionId').value.trim();
+  const version = document.getElementById('gameVersion').value.trim();
+
+  let valid = true;
+  if (!title) { showError('titleError'); valid = false; }
+  if (isNaN(x) || x < 0) { showError('xError'); valid = false; }
+  if (isNaN(y) || y < 0) { showError('yError'); valid = false; }
+  if (!regionId) { showToast('请填写区域ID', 'error'); valid = false; }
+  if (!version) { showToast('请填写游戏版本', 'error'); valid = false; }
+  if (!valid) return;
+
+  // 重复点位检查
+  const duplicate = markers.find(m => m.x === x && m.y === y);
+  if (duplicate) {
+    showToast('该坐标已存在点位：' + duplicate.title, 'error');
+    return;
+  }
+
+  const lonLat = pixelToLonLat(x, y);
+  const marker = {
+    _id: '',  // 增量导出时为空，新增点位
+    regionId,
+    layerId: layer,
+    x, y,
+    lon: lonLat.lon.toFixed(6),
+    lat: lonLat.lat.toFixed(6),
+    title,
+    desc,
+    relatedArticleId: articleId,
+    isSpoiler,
+    status,
+    version,
+    contributor: 'admin',
+    createTime: new Date().toISOString()
+  };
+  markers.push(marker);
+  renderMarkerList();
+  drawMap();
+  clearForm();
+  showToast('点位已添加', 'success');
+}
+
+function showError(id) {
+  document.getElementById(id).classList.add('show');
+  const input = document.getElementById(id.replace('Error', ''));
+  if (input) input.classList.add('error');
+}
+
+function clearErrors() {
+  document.querySelectorAll('.error-msg').forEach(e => e.classList.remove('show'));
+  document.querySelectorAll('.form-input.error').forEach(e => e.classList.remove('error'));
+}
+
+function clearForm() {
+  document.getElementById('markerTitle').value = '';
+  document.getElementById('markerDesc').value = '';
+  document.getElementById('markerArticle').value = '';
+  document.getElementById('markerSpoiler').checked = false;
+  document.getElementById('markerX').value = '';
+  document.getElementById('markerY').value = '';
+  document.getElementById('markerLon').value = '';
+  document.getElementById('markerLat').value = '';
+  clearErrors();
+}
+
+/* ==================== 点位列表渲染 ==================== */
+function renderMarkerList() {
+  const list = document.getElementById('markerList');
+  document.getElementById('markerCount').textContent = markers.length;
+  if (markers.length === 0) {
+    list.innerHTML = '<div style="text-align:center;color:var(--caption);padding:20px;font-size:13px;">暂无点位</div>';
+    return;
+  }
+  list.innerHTML = markers.map((m, i) => `
+    <div class="marker-item">
+      <div class="marker-dot" style="background:${LAYER_COLORS[m.layerId] || '#7BD3FF'}"></div>
+      <div class="marker-name" onclick="focusMarker(${i})" style="cursor:pointer">${escapeHtml(m.title)}</div>
+      <div class="marker-coords">${m.x},${m.y}</div>
+      <div class="marker-del" onclick="deleteMarker(${i})">×</div>
+    </div>
+  `).join('');
+}
+
+function deleteMarker(idx) {
+  if (confirm('确定删除该点位？')) {
+    markers.splice(idx, 1);
+    renderMarkerList();
+    drawMap();
+  }
+}
+
+function focusMarker(idx) {
+  const m = markers[idx];
+  if (!m) return;
+  // 居中到该点位
+  mapScale = 1;
+  mapOffsetX = canvas.width / 2 - m.x * mapScale;
+  mapOffsetY = canvas.height / 2 - m.y * mapScale;
+  selectedMarkerIdx = idx;
+  drawMap();
+}
+
+function clearAll() {
+  if (markers.length === 0) return;
+  if (confirm('确定清空全部点位？此操作不可恢复。')) {
+    markers = [];
+    renderMarkerList();
+    drawMap();
+    showToast('已清空', 'info');
+  }
+}
+
+/* ==================== 地图绘制 ==================== */
+function drawMap() {
+  if (!ctx) return;
+  ctx.fillStyle = '#0A0C14';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (mapImage) {
+    ctx.drawImage(mapImage, mapOffsetX, mapOffsetY,
+      mapImage.naturalWidth * mapScale, mapImage.naturalHeight * mapScale);
+    drawGrid();
+  } else {
+    drawPlaceholderGrid();
+  }
+
+  // 绘制点位
+  markers.forEach((m, idx) => {
+    const sx = m.x * mapScale + mapOffsetX;
+    const sy = m.y * mapScale + mapOffsetY;
+    // 视口裁剪
+    if (sx < -20 || sy < -20 || sx > canvas.width + 20 || sy > canvas.height + 20) return;
+
+    const color = LAYER_COLORS[m.layerId] || '#7BD3FF';
+    const isSelected = idx === selectedMarkerIdx;
+
+    // 冰蓝柔光
+    const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, isSelected ? 20 : 14);
+    glow.addColorStop(0, color + '55');
+    glow.addColorStop(1, color + '00');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sx, sy, isSelected ? 20 : 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 点位圆点
+    ctx.beginPath();
+    ctx.arc(sx, sy, isSelected ? 8 : 6, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#E8F0FF';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 标题
+    if (mapScale > 0.5) {
+      ctx.fillStyle = '#E8F0FF';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(m.title, sx, sy - 14);
+    }
+  });
+
+  document.getElementById('zoomLevel').textContent = Math.round(mapScale * 100) + '%';
+}
+
+function drawGrid() {
+  const w = parseInt(document.getElementById('worldWidth').value) || 4096;
+  const h = parseInt(document.getElementById('worldHeight').value) || 4096;
+  ctx.strokeStyle = 'rgba(123,211,255,0.08)';
+  ctx.lineWidth = 1;
+  const gridSize = 256 * mapScale;
+  if (gridSize < 20) return;
+  const startX = mapOffsetX % gridSize;
+  const startY = mapOffsetY % gridSize;
+  for (let x = startX; x < canvas.width; x += gridSize) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = startY; y < canvas.height; y += gridSize) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+}
+
+function drawPlaceholderGrid() {
+  ctx.strokeStyle = 'rgba(123,211,255,0.05)';
+  ctx.lineWidth = 1;
+  const gridSize = 40;
+  for (let x = 0; x < canvas.width; x += gridSize) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += gridSize) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+}
+
+/* ==================== 缩放控制 ==================== */
+function zoomMap(factor) {
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  zoomAtPoint(factor, cx, cy);
+}
+
+function zoomAtPoint(factor, mx, my) {
+  const newScale = Math.max(0.1, Math.min(5, mapScale * factor));
+  mapOffsetX = mx - (mx - mapOffsetX) * (newScale / mapScale);
+  mapOffsetY = my - (my - mapOffsetY) * (newScale / mapScale);
+  mapScale = newScale;
+  drawMap();
+}
+
+function resetMapView() {
+  if (!mapImage) {
+    mapScale = 1; mapOffsetX = 0; mapOffsetY = 0;
+  } else {
+    const scaleX = canvas.width / mapImage.naturalWidth;
+    const scaleY = canvas.height / mapImage.naturalHeight;
+    mapScale = Math.min(scaleX, scaleY) * 0.9;
+    mapOffsetX = (canvas.width - mapImage.naturalWidth * mapScale) / 2;
+    mapOffsetY = (canvas.height - mapImage.naturalHeight * mapScale) / 2;
+  }
+  drawMap();
+}
+
+/* ==================== 导出模式 ==================== */
+function setExportMode(mode, el) {
+  exportMode = mode;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ==================== CSV导出 ==================== */
+function exportCSV() {
+  if (markers.length === 0) {
+    showToast('暂无点位可导出', 'error');
+    return;
+  }
+
+  // CSV表头
+  const headers = ['_id', 'regionId', 'layerId', 'x', 'y', 'lon', 'lat', 'title', 'desc',
+    'relatedArticleId', 'isSpoiler', 'status', 'version', 'contributor'];
+
+  // 全量导出包含_id（空），增量导出_id为空字符串（新增）
+  const rows = markers.map(m => [
+    exportMode === 'full' ? (m._id || '') : '',
+    m.regionId, m.layerId, m.x, m.y, m.lon, m.lat,
+    m.title, m.desc, m.relatedArticleId, m.isSpoiler, m.status, m.version, m.contributor
+  ]);
+
+  let csv = '\uFEFF' + headers.join(',') + '\n';
+  rows.forEach(row => {
+    csv += row.map(cell => {
+      const s = String(cell == null ? '' : cell);
+      if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }).join(',') + '\n';
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `map_markers_${document.getElementById('gameVersion').value}_${exportMode}_${Date.now()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`已导出${markers.length}个点位（${exportMode === 'full' ? '全量' : '增量'}）`, 'success');
+}
+
+/* ==================== 工具函数 ==================== */
+function showToast(msg, type) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'toast ' + (type || 'info') + ' show';
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>

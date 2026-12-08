@@ -1,0 +1,42 @@
+<!--components/privacy-popup/index.wxml - 首次打开隐私弹窗（可直接同意，同意后不再弹出）-->
+<view class="pp-mask" wx:if="{{visible}}" catchtouchmove="noop">
+  <view class="pp-card">
+    <!-- 头部 -->
+    <view class="pp-head">
+      <view class="pp-head-bar"></view>
+      <text class="pp-title">用户协议与隐私保护指引</text>
+      <text class="pp-sub">为更好地保障您的权益，请完整阅读并同意以下协议</text>
+    </view>
+
+    <!-- 协议内容说明 -->
+    <view class="pp-body">
+      <view class="pp-item">
+        <view class="pp-item-icon">⇪</view>
+        <view class="pp-item-text">
+          <view class="pp-item-row" catchtap="goTerms">
+            <text class="pp-link">《用户服务协议》</text>
+            <text class="pp-item-arrow">›</text>
+          </view>
+          <text class="pp-item-desc">非盈利志愿工具 · 无付费无登录</text>
+        </view>
+      </view>
+      <view class="pp-item">
+        <view class="pp-item-icon">✦</view>
+        <view class="pp-item-text">
+          <view class="pp-item-row" catchtap="goPrivacy">
+            <text class="pp-link">《隐私政策》</text>
+            <text class="pp-item-arrow">›</text>
+          </view>
+          <text class="pp-item-desc">收藏等数据仅存本机 · 无账号体系</text>
+        </view>
+      </view>
+      <text class="pp-tip">温馨提示：本小程序不提供登录功能，收藏与设置仅保存在您的手机本地，清除缓存即删除。</text>
+    </view>
+
+    <!-- 按钮（弹出即可直接同意；不默认代替用户同意） -->
+    <button class="pp-btn ready" bindtap="onAgree">同意并继续</button>
+
+    <!-- 拒绝入口：拒绝后仍可浏览全部攻略，仅反馈提交置灰 -->
+    <view class="pp-reject" catchtap="onReject">不同意并继续浏览</view>
+  </view>
+</view>

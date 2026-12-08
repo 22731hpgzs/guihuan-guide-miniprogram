@@ -1,0 +1,84 @@
+/* components/status-view/status-view.wxss - 全局状态视图样式 */
+.status-view {
+  display: flex;
+  justify-content: center;
+  padding: 60rpx 32rpx;
+}
+
+.status-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 560rpx;
+}
+
+/* ===== Loading 旋转圆环（靛蓝→冰蓝渐变描边） ===== */
+.loading-ring {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  border: 6rpx solid rgba(105, 81, 255, 0.12);
+  border-top-color: #6951FF;
+  border-right-color: #5AE6FF;
+  animation: statusSpin 0.9s linear infinite;
+}
+.loading-ring-inner {
+  display: none;
+}
+@keyframes statusSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ===== 空状态 ===== */
+.empty-art {
+  width: 320rpx;
+  height: 240rpx;
+  margin-bottom: 12rpx;
+  opacity: 0.9;
+}
+
+/* ===== 网络异常 ===== */
+.error-icon-wrap {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background: rgba(224, 82, 82, 0.08);
+  border: var(--card-border-width) solid rgba(224, 82, 82, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+.error-icon {
+  font-size: 56rpx;
+  color: #E05252;
+  font-weight: 600;
+}
+
+/* ===== 通用文案 ===== */
+.status-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1F2240;
+  margin-bottom: 8rpx;
+}
+.status-sub {
+  font-size: 24rpx;
+  color: #66718B;
+  line-height: 1.7;
+  text-align: center;
+  margin-bottom: 28rpx;
+}
+.status-text {
+  margin-top: 24rpx;
+  font-size: 24rpx;
+  color: #66718B;
+  letter-spacing: 1rpx;
+}
+
+/* ===== 按钮（空状态引导 / 错误重试） ===== */
+.status-btn {
+  min-width: 220rpx;
+}

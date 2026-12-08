@@ -1,0 +1,10 @@
+{
+  "name": "content-sec",
+  "version": "1.0.0",
+  "description": "内容安全校验与保密关键词拦截",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  },
+  "engines": { "node": "16.x" }
+}

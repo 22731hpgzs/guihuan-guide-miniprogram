@@ -1,0 +1,133 @@
+<!--pages/role/index.wxml - 角色图鉴（颂灵者情报风格）-->
+<view class="page">
+  <!-- 顶部状态栏占位（自定义导航栏：动态适配状态栏高度） -->
+  <view class="status-bar" style="height:{{statusBarH}}px"></view>
+  <!-- 顶部 LOGO 头 -->
+  <view class="role-header">
+    <image class="role-logo" src="/images/logo/logo.png" mode="aspectFit"></image>
+  </view>
+
+  <!-- 角色面板 (大) -->
+  <view class="role-panel">
+    <view class="panel-header">
+      <text class="panel-title">{{homeSection.title}}</text>
+      <text class="panel-version">{{filteredList.length}} / {{list.length}}</text>
+    </view>
+
+    <!-- 角色 iCON 行（绝区零六边形头像） -->
+    <scroll-view class="hex-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="hex-list">
+        <view
+          class="hex-item {{currentIdx===index?'active':''}}"
+          wx:for="{{filteredList}}"
+          wx:key="_id"
+          bindtap="selectChar"
+          data-index="{{index}}"
+          data-id="{{item._id}}"
+        >
+          <image class="hex-portrait" src="{{item.portrait}}" mode="aspectFill" binderror="onImgError" data-patch="filteredList[{{index}}].portrait"></image>
+          <text class="hex-name ellipsis">{{item.name}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- 当前角色主视觉（任务31：主视觉用压缩小图，高清原图在详情页加载） -->
+    <view wx:if="{{currentChar && heroAnim}}" class="role-hero fade-up">
+      <image class="role-hero-img" src="{{currentChar.coverThumb || currentChar.cover}}" mode="aspectFill" binderror="onImgError" data-patch="currentChar.coverThumb"></image>
+      <view class="role-hero-mask"></view>
+
+      <view class="role-hero-info">
+        <text class="role-hero-name">{{currentChar.name}}</text>
+        <text class="role-hero-name-en">{{currentChar.nameEn}}</text>
+        <view class="role-hero-rank-row">
+          <view class="rank-badge">S</view>
+          <view class="rank-tag-row">
+            <text class="role-tag element-tag element-{{currentChar.elementCode}}">{{currentChar.element}}属性</text>
+            <text class="role-tag faction-tag">{{currentChar.faction}}</text>
+            <text class="role-tag position-tag">{{currentChar.position}}</text>
+          </view>
+        </view>
+        <text class="role-hero-desc ellipsis-2">{{currentChar.desc}}</text>
+        <view class="role-hero-spirit" wx:if="{{currentChar.spiritName}}">
+          <text class="spirit-label">契约使灵</text>
+          <text class="spirit-name">{{currentChar.spiritName}} · {{currentChar.spiritEn}}</text>
+        </view>
+      </view>
+      <view class="role-hero-btn" hover-class="press-scale" bindtap="goDetail" data-id="{{currentChar._id}}">查看详情 ›</view>
+    </view>
+
+    <!-- 4 个动作按钮 -->
+    <view class="role-action-grid">
+      <view class="role-action glass-panel" hover-class="press-scale" bindtap="goDetail" data-id="{{currentChar._id}}">
+        <view class="role-action-icon">◇</view>
+        <text class="role-action-text">养成指南</text>
+      </view>
+      <view class="role-action glass-panel" hover-class="press-scale" bindtap="goDetail" data-id="{{currentChar._id}}">
+        <view class="role-action-icon">✦</view>
+        <text class="role-action-text">角色攻略</text>
+      </view>
+      <view class="role-action glass-panel" hover-class="press-scale" bindtap="toast" data-text="动画短片即将上线">
+        <view class="role-action-icon">▶</view>
+        <text class="role-action-text">动画短片</text>
+      </view>
+      <view class="role-action glass-panel" hover-class="press-scale" bindtap="toast" data-text="角色展示即将上线">
+        <view class="role-action-icon">✧</view>
+        <text class="role-action-text">角色展示</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 筛选与属性分布 -->
+  <view class="filter-bar glass-panel">
+    <text class="filter-label">稀有度</text>
+    <text class="filter-chip {{filters.rarity===''?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="rarity" data-val="">全部</text>
+    <text class="filter-chip {{filters.rarity===5?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="rarity" data-val="{{5}}">5星</text>
+    <text class="filter-chip {{filters.rarity===4?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="rarity" data-val="{{4}}">4星</text>
+    <text class="filter-chip {{filters.rarity===3?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="rarity" data-val="{{3}}">3星</text>
+  </view>
+
+  <view class="filter-bar glass-panel">
+    <text class="filter-label">元素</text>
+    <text class="filter-chip {{filters.element===''?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="element" data-val="">全部</text>
+    <text class="filter-chip element-light {{filters.element==='光'?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="element" data-val="光">光</text>
+    <text class="filter-chip element-geo {{filters.element==='岩'?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="element" data-val="岩">岩</text>
+    <text class="filter-chip element-cryo {{filters.element==='冰'?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="element" data-val="冰">冰</text>
+    <text class="filter-chip element-dark {{filters.element==='暗'?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="element" data-val="暗">暗</text>
+    <text class="filter-chip element-fire {{filters.element==='火'?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="element" data-val="火">火</text>
+    <text class="filter-chip element-hydro {{filters.element==='水'?'active':''}}" hover-class="hl-tap" bindtap="setFilter" data-key="element" data-val="水">水</text>
+  </view>
+
+  <!-- 全角色网格 - 属性定位清晰 -->
+  <view class="section-title-wrap">
+    <text class="section-title">全角色（{{filteredList.length}}）</text>
+  </view>
+
+  <view class="role-grid" wx:if="{{!loading && !status}}">
+    <view class="role-tile glass-panel hover-press fade-up" style="animation-delay:{{index*45}}ms" wx:for="{{filteredList}}" wx:key="_id" hover-class="hl-tap" bindtap="goDetail" data-id="{{item._id}}">
+      <view class="tile-cover">
+        <image class="tile-img" src="{{item.portrait}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="filteredList[{{index}}].portrait"></image>
+        <view class="tile-element-badge element-bg-{{item.elementCode}}">{{item.element}}</view>
+      </view>
+      <view class="tile-info">
+        <text class="tile-name ellipsis">{{item.name}}</text>
+        <view class="tile-tags">
+          <text class="tile-tag element-{{item.elementCode}}">{{item.element}}</text>
+          <text class="tile-tag">{{item.position}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 任务28：全局状态（加载动画 / 空状态引导 / 网络异常重试） -->
+  <status-view
+    status="{{loading ? 'loading' : status}}"
+    text="未找到匹配的角色"
+    subText="试试调整上方的筛选条件"
+    actionText="重置筛选"
+    loadingText="正在加载角色图鉴…"
+    bind:retry="onStatusRetry"
+    bind:action="onStatusAction"
+  ></status-view>
+
+  <view class="glass-copyright">{{copyright}}</view>
+</view>

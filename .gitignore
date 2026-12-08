@@ -1,0 +1,31 @@
+# ===== 依赖 =====
+node_modules/
+package-lock.json
+yarn.lock
+
+# ===== 系统与编辑器 =====
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# ===== 构建产物 =====
+dist/
+miniprogram_npm/
+.trae-html-share-packages/
+*.log
+
+# ===== 原始素材（体积大，不入库）=====
+# 55MB 设计稿截图与 docx 抽取结果，保留在本地磁盘
+assets/raw/
+
+# ===== 本地私有配置 =====
+# 含开发者工具本机设置，不含密钥，但每个开发者不同
+project.private.config.json
+
+# ===== 工具临时目录 =====
+.workbuddy/
+
+# ===== 备份快照（另有独立归档）=====
+backup_20260822/

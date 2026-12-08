@@ -1,0 +1,30 @@
+<!--components/status-view/status-view.wxml - 全局状态视图（加载/空/网络异常）-->
+<view class="status-view" wx:if="{{status}}">
+
+  <!-- Loading：旋转渐变圆环 + 文案 -->
+  <view class="status-box" wx:if="{{status === 'loading'}}">
+    <view class="loading-ring">
+      <view class="loading-ring-inner"></view>
+    </view>
+    <text class="status-text">{{loadingText}}</text>
+  </view>
+
+  <!-- Empty：插画 + 主文案 + 引导文案 + 可选引导按钮 -->
+  <view class="status-box" wx:elif="{{status === 'empty'}}">
+    <image class="empty-art" src="/images/bg/empty-art.png" mode="aspectFit"></image>
+    <text class="status-title">{{text}}</text>
+    <text class="status-sub">{{subText}}</text>
+    <view class="status-btn glass-btn-secondary" wx:if="{{actionText}}" hover-class="hl-tap" bindtap="onAction">{{actionText}}</view>
+  </view>
+
+  <!-- Error：网络异常 + 重试按钮 -->
+  <view class="status-box" wx:elif="{{status === 'error'}}">
+    <view class="error-icon-wrap">
+      <text class="error-icon">⚠</text>
+    </view>
+    <text class="status-title">{{errorText}}</text>
+    <text class="status-sub">请检查网络连接后重试</text>
+    <view class="status-btn glass-btn-primary" hover-class="hl-tap" bindtap="onRetry">{{retryText}}</view>
+  </view>
+
+</view>

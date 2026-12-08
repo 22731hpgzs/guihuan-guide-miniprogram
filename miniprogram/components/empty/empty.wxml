@@ -1,0 +1,5 @@
+<!--components/empty/empty.wxml - 空数据占位（归环插画）-->
+<view class="empty-wrap">
+  <image class="empty-art" src="/images/bg/empty-art.png" mode="aspectFit"></image>
+  <text class="empty-text">{{text}}</text>
+</view>

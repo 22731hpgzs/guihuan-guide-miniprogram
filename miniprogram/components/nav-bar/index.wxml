@@ -1,0 +1,16 @@
+<!--components/nav-bar/index.wxml - 液态玻璃自定义导航栏（状态栏适配 + 胶囊对齐，瑞幸风格）-->
+<!--固定悬浮：内容从毛玻璃下方滚过；holder=true 时生成等高占位防止内容被遮挡-->
+<view class="nb">
+  <view class="nb-bar" style="padding-top:{{statusBarH}}px">
+    <view class="nb-inner" style="height:{{navH}}px">
+      <view class="nb-back" wx:if="{{showBack}}" hover-class="nb-press" hover-stay-time="80" bindtap="goBack">
+        <text class="nb-back-icon">‹</text>
+      </view>
+      <text class="nb-title" wx:if="{{title}}">{{title}}</text>
+      <view class="nb-right" style="right:{{capsuleW + 16}}px">
+        <slot name="right"></slot>
+      </view>
+    </view>
+  </view>
+</view>
+<view class="nb-holder" wx:if="{{holder}}" style="height:{{statusBarH + navH}}px"></view>

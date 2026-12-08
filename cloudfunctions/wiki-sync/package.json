@@ -1,0 +1,12 @@
+{
+  "name": "wiki-sync",
+  "version": "2.0.0",
+  "description": "从BWiki(归环)及官方源(QQ频道/微博@归环官方)抓取公开数据，自动分流同步至云开发数据库（官方活动→activities、兑换码→redeem_codes、动态→news）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  },
+  "engines": {
+    "node": "16.x"
+  }
+}

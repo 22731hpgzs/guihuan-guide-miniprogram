@@ -1,0 +1,88 @@
+<!--pages/article/index.wxml - 攻略详情-->
+<!-- 任务28：加载中 / 网络异常（含重试按钮） -->
+<view class="page" wx:if="{{!article}}">
+  <nav-bar title="攻略详情"></nav-bar>
+  <status-view
+    status="{{status}}"
+    loadingText="正在加载攻略…"
+    bind:retry="onStatusRetry"
+  ></status-view>
+</view>
+
+<view class="page" wx:if="{{article}}">
+  <nav-bar title="攻略详情"></nav-bar>
+  <!-- 顶部封面 -->
+  <view class="hero">
+    <image class="hero-img" src="{{article.cover}}" mode="aspectFill" binderror="onImgError" data-patch="article.cover"></image>
+    <view class="hero-mask"></view>
+    <view class="hero-info">
+      <text class="hero-title">{{article.title}}</text>
+      <view class="hero-meta">
+        <text class="meta-text">{{article.author}}</text>
+        <text class="meta-text">{{timeText}}</text>
+        <text class="meta-text" wx:if="{{article.viewCount > 0}}">{{article.viewCount}}阅读</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 剧透警告 -->
+  <view class="spoiler-warning glass-panel" wx:if="{{article.isSpoiler && !spoilerConfirmed}}">
+    <text class="spoiler-icon">⚠️</text>
+    <view class="spoiler-content">
+      <text class="spoiler-title">本文含剧透内容</text>
+      <text class="spoiler-desc">包含未公开剧情，请确认后阅读</text>
+    </view>
+    <view class="spoiler-btn" hover-class="press-scale" bindtap="confirmSpoiler">确认阅读</view>
+  </view>
+
+  <!-- 正文 -->
+  <view class="article-body glass-panel" wx:if="{{!article.isSpoiler || spoilerConfirmed}}">
+    <text class="article-summary">{{article.summary}}</text>
+    <view class="article-content">
+      <text class="content-text">{{article.content || mockContent}}</text>
+    </view>
+    <!-- 正文配图：articles 集合 images 字段（云存储 fileID 或 https 链接），点击预览大图 -->
+    <view class="article-images" wx:if="{{article.images && article.images.length > 0}}">
+      <image
+        wx:for="{{article.images}}"
+        wx:key="*this"
+        class="article-img"
+        src="{{item}}"
+        mode="widthFix"
+        lazy-load="{{true}}"
+        bindtap="previewArticleImg"
+        data-index="{{index}}"
+      ></image>
+    </view>
+    <view class="version-watermark">数据版本：{{version}} · 归环攻略组</view>
+  </view>
+
+  <!-- 底部操作栏 -->
+  <view class="bottom-bar safe-bottom">
+    <view class="bar-btn" hover-class="press-scale" bindtap="toggleFav">
+      <text class="bar-icon">{{isFav ? '★' : '☆'}}</text>
+      <text class="bar-label">收藏</text>
+    </view>
+    <view class="bar-btn" hover-class="press-scale" bindtap="toggleLike">
+      <text class="bar-icon">{{isLiked ? '♥' : '♡'}}</text>
+      <text class="bar-label">{{likeCount > 0 ? likeCount : '点赞'}}</text>
+    </view>
+    <view class="bar-btn" hover-class="press-scale" bindtap="showShare">
+      <text class="bar-icon">⤴</text>
+      <text class="bar-label">分享</text>
+    </view>
+    <view class="bar-btn primary" hover-class="press-scale" bindtap="goMap" wx:if="{{article.category==='map'}}">
+      <text class="bar-label">查看地图</text>
+    </view>
+  </view>
+
+  <!-- 分享弹窗 -->
+  <view class="glass-mask" wx:if="{{shareVisible}}" bindtap="closeShare">
+    <view class="share-modal glass-panel" catchtap="">
+      <text class="share-title">分享给好友</text>
+      <text class="share-desc">点击右上角「···」分享到微信</text>
+      <view class="share-poster-btn" hover-class="press-scale" catchtap="makePoster">生成分享海报</view>
+      <view class="share-close" hover-class="press-scale" bindtap="closeShare">关闭</view>
+    </view>
+  </view>
+</view>

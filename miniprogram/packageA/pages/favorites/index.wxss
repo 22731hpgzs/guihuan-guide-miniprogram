@@ -1,0 +1,106 @@
+/* packageA/pages/favorites/index.wxss - 我的收藏（二级页面） */
+.page { padding: 0 24rpx 60rpx; }
+
+/* ===== 顶部统计栏 ===== */
+.fav-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16rpx 8rpx 12rpx;
+}
+.fav-stat { display: flex; align-items: baseline; gap: 8rpx; }
+.fav-stat-num {
+  font-size: 48rpx; font-weight: 800;
+  background: linear-gradient(135deg, #6951FF, #5A6CD6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.fav-stat-label { font-size: 24rpx; color: #66718B; }
+.fav-clear {
+  font-size: 24rpx; color: #E05252;
+  padding: 8rpx 20rpx; border-radius: 999rpx;
+  background: rgba(224,82,82,0.08);
+  border: 1rpx solid rgba(224,82,82,0.2);
+}
+
+/* ===== 类型筛选 tab ===== */
+.fav-tabs {
+  display: flex; gap: 12rpx;
+  padding: 8rpx 0 16rpx;
+}
+.fav-tab {
+  flex: 1; text-align: center;
+  padding: 14rpx 0;
+  font-size: 26rpx; color: #4A5568;
+  border-radius: var(--card-radius-sm);
+  background: #FFFFFF;
+  border: 1rpx solid rgba(31,34,64,0.08);
+  transition: all 0.2s ease;
+}
+.fav-tab.active {
+  color: #6951FF; font-weight: 600;
+  background: rgba(105,81,255,0.08);
+  border-color: rgba(105,81,255,0.35);
+}
+
+/* ===== 搜索框 ===== */
+.fav-search { padding: 0 0 16rpx; }
+.fav-search-box {
+  display: flex; align-items: center; gap: 12rpx;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: #FFFFFF;
+  border: 1rpx solid rgba(31,34,64,0.1);
+}
+.fav-search-icon { font-size: 26rpx; opacity: 0.5; }
+.fav-search-input { flex: 1; font-size: 26rpx; color: #1F2240; }
+.fav-search-clear { font-size: 28rpx; color: #9AA3B8; padding: 4rpx 8rpx; }
+
+/* ===== 收藏列表 ===== */
+.fav-list { display: flex; flex-direction: column; gap: 16rpx; }
+.fav-item {
+  display: flex; align-items: center; gap: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: var(--card-radius);
+}
+.fav-cover {
+  width: 96rpx; height: 96rpx;
+  border-radius: var(--card-radius-sm);
+  flex-shrink: 0;
+  background: #EEF1F8;
+}
+.fav-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.fav-body-top { display: flex; align-items: center; gap: 12rpx; }
+.fav-type-tag {
+  font-size: 18rpx; color: #6951FF;
+  background: rgba(105,81,255,0.08);
+  border: 1rpx solid rgba(105,81,255,0.2);
+  border-radius: 6rpx;
+  padding: 2rpx 10rpx;
+}
+.fav-time { font-size: 20rpx; color: #9AA3B8; }
+.fav-title { font-size: 28rpx; font-weight: 600; color: #1F2240; }
+.fav-extra { font-size: 22rpx; color: #66718B; }
+.fav-remove {
+  flex-shrink: 0;
+  width: 64rpx; height: 64rpx;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: rgba(224,82,82,0.06);
+}
+.fav-remove-icon { font-size: 32rpx; color: #E05252; }
+
+/* ===== 空状态 ===== */
+.fav-empty {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 16rpx; padding: 80rpx 32rpx;
+}
+.fav-empty-img { width: 160rpx; height: 160rpx; opacity: 0.5; }
+.fav-empty-icon { font-size: 80rpx; }
+.fav-empty-title { font-size: 30rpx; font-weight: 600; color: #4A5568; }
+.fav-empty-desc { font-size: 24rpx; color: #9AA3B8; line-height: 1.6; text-align: center; }
+.fav-empty-btn { margin-top: 12rpx; font-size: 26rpx; padding: 16rpx 48rpx; }
+
+/* ===== 底部提示 ===== */
+.fav-tip {
+  text-align: center; padding: 24rpx 16rpx;
+  font-size: 22rpx; color: #9AA3B8;
+}

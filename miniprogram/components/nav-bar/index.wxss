@@ -1,0 +1,120 @@
+/* components/nav-bar/index.wxss - 液态玻璃自定义导航栏（瑞幸风格） */
+
+/* 悬浮层（z-index 900：高于页面内容/底栏，低于全局遮罩 glass-mask 的 999） */
+.nb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 900;
+}
+
+/* 毛玻璃主体：半透明白 + 模糊提饱和，内容从下方滚过时呈现液态质感 */
+.nb-bar {
+  position: relative;
+  background: rgba(255, 255, 255, 0.62);
+  -webkit-backdrop-filter: blur(30rpx) saturate(180%);
+  backdrop-filter: blur(30rpx) saturate(180%);
+  box-shadow: 0 8rpx 32rpx rgba(31, 34, 64, 0.07);
+  transition: background 0.3s ease;
+}
+
+/* 顶部液态高光（模拟玻璃上缘反光） */
+.nb-bar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2rpx;
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.85) 20%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0.85) 80%,
+    rgba(255, 255, 255, 0) 100%);
+  z-index: 1;
+}
+
+/* 底部细分界线（品牌紫→青的渐隐装饰线） */
+.nb-bar::after {
+  content: '';
+  position: absolute;
+  left: 32rpx;
+  right: 32rpx;
+  bottom: 0;
+  height: 1rpx;
+  background: linear-gradient(90deg,
+    rgba(105, 81, 255, 0),
+    rgba(105, 81, 255, 0.22) 30%,
+    rgba(90, 230, 255, 0.25) 70%,
+    rgba(90, 230, 255, 0));
+}
+
+/* 导航内容行（高度=胶囊对齐高度） */
+.nb-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 24rpx;
+}
+
+/* 返回按钮：玻璃圆片 */
+.nb-back {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 2rpx 4rpx rgba(255, 255, 255, 1),
+    inset 0 -2rpx 6rpx rgba(31, 34, 64, 0.06),
+    0 4rpx 12rpx rgba(31, 34, 64, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nb-back-icon {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #1F2240;
+  line-height: 1;
+  margin-top: -4rpx;
+}
+
+.nb-press {
+  transform: scale(0.92);
+  opacity: 0.85;
+}
+
+/* 居中标题 */
+.nb-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 55%;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1F2240;
+  letter-spacing: 1rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 右侧自定义区：已避让胶囊按钮（right = 胶囊宽 + 边距） */
+.nb-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* 等高占位 */
+.nb-holder {
+  width: 100%;
+  pointer-events: none;
+}

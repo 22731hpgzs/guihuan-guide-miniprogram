@@ -1,0 +1,7 @@
+/* components/empty/empty.wxss */
+.empty-wrap {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 80rpx 0; gap: 20rpx;
+}
+.empty-art { width: 320rpx; height: 320rpx; opacity: 0.9; }
+.empty-text { font-size: 26rpx; color: #66718B; letter-spacing: 1rpx; }

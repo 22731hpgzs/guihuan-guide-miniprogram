@@ -1,0 +1,355 @@
+<!--pages/role-detail/index.wxml - 角色详情（属性定位清晰可读）-->
+<!-- 任务28：加载中 / 网络异常（含重试按钮） -->
+<view class="page" wx:if="{{!char}}">
+  <nav-bar title="角色详情"></nav-bar>
+  <status-view
+    status="{{status}}"
+    loadingText="正在加载角色详情…"
+    bind:retry="onStatusRetry"
+  ></status-view>
+</view>
+
+<view class="page" wx:if="{{char}}">
+  <nav-bar title="角色详情"></nav-bar>
+  <!-- 顶部立绘（占满上半屏） -->
+  <view class="hero">
+    <image class="hero-img" src="{{char.cover}}" mode="aspectFill" binderror="onImgError" data-patch="char.cover"></image>
+    <view class="hero-mask"></view>
+
+    <!-- 角色信息浮在立绘底部 -->
+    <view class="hero-info">
+      <view class="hero-rank-row">
+        <view class="hero-rank">S</view>
+        <view class="hero-rarity-stars">
+          <text wx:for="{{[1,2,3,4,5]}}" wx:key="*this" class="star">★</text>
+        </view>
+      </view>
+      <view class="hero-name-row">
+        <text class="hero-name">{{char.name}}</text>
+        <text class="hero-name-en">{{char.nameEn}}</text>
+      </view>
+
+      <!-- 关键属性：清晰可读 -->
+      <view class="attr-grid">
+        <view class="attr-item">
+          <text class="attr-key">元素属性</text>
+          <view class="attr-val element-{{char.elementCode}}">
+            <view class="element-dot element-bg-{{char.elementCode}}"></view>
+            <text class="attr-val-text">{{char.element}}</text>
+            <text class="attr-val-en">{{char.elementEn}}</text>
+          </view>
+        </view>
+        <view class="attr-item">
+          <text class="attr-key">角色定位</text>
+          <view class="attr-val">
+            <text class="attr-val-text">{{char.position}}</text>
+          </view>
+        </view>
+        <view class="attr-item">
+          <text class="attr-key">战斗定位</text>
+          <view class="attr-val">
+            <text class="attr-val-text">{{char.role}}</text>
+          </view>
+        </view>
+        <view class="attr-item">
+          <text class="attr-key">所属阵营</text>
+          <view class="attr-val">
+            <text class="attr-val-text faction-text">{{char.faction}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 操作按钮组 -->
+  <view class="quick-actions">
+    <view class="quick-btn glass-panel" hover-class="press-scale" bindtap="scrollTo" data-target="settings">
+      <text class="quick-icon">◇</text>
+      <text class="quick-text">养成指南</text>
+    </view>
+    <view class="quick-btn glass-panel" hover-class="press-scale" bindtap="scrollTo" data-target="skills">
+      <text class="quick-icon">✦</text>
+      <text class="quick-text">技能一览</text>
+    </view>
+    <view class="quick-btn glass-panel" hover-class="hl-tap" bindtap="scrollTo" data-target="spirit">
+      <text class="quick-icon">✧</text>
+      <text class="quick-text">契约使灵</text>
+    </view>
+    <!-- 任务30：收藏角色（本地 storage 增删） -->
+    <view class="quick-btn glass-panel {{isFav ? 'fav-active' : ''}}" hover-class="hl-tap" bindtap="toggleFav">
+      <text class="quick-icon">{{isFav ? '♥' : '♡'}}</text>
+      <text class="quick-text">{{isFav ? '已收藏' : '收藏'}}</text>
+    </view>
+  </view>
+
+  <!-- 角色设定 -->
+  <view class="section glass-panel fade-up" id="settings">
+    <view class="section-head">
+      <text class="section-title">角色设定</text>
+      <text class="section-version">数据版本 · {{version}}</text>
+    </view>
+    <text class="info-desc">{{char.desc}}</text>
+    <view class="char-quote" wx:if="{{char.quote}}">
+      <text class="quote-mark">"</text>
+      <text class="quote-text">{{char.quote}}</text>
+    </view>
+  </view>
+
+  <!-- 契约使灵 -->
+  <view class="section glass-panel fade-up" id="spirit" wx:if="{{char.spiritName}}">
+    <text class="section-title">契约使灵</text>
+    <view class="spirit-card" wx:if="{{char.spiritCover}}">
+      <image class="spirit-img" src="{{char.spiritCover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="char.spiritCover"></image>
+      <view class="spirit-name-overlay">
+        <text class="spirit-name">{{char.spiritName}}</text>
+        <text class="spirit-en">{{char.spiritEn}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 技能 -->
+  <view class="section glass-panel fade-up" id="skills" wx:if="{{char.skills && char.skills.length>0}}">
+    <text class="section-title">技能一览</text>
+    <view class="skill-item" wx:for="{{char.skills}}" wx:key="name">
+      <view class="skill-header">
+        <text class="skill-name">{{item.name}}</text>
+        <view class="skill-slot">技能 {{index+1}}</view>
+      </view>
+      <text class="skill-desc">{{item.desc}}</text>
+    </view>
+    <view class="version-watermark">数据版本：{{version}} · 归环攻略组</view>
+  </view>
+
+  <!-- 深度攻略（characters.guide 字段，管理员在小程序内编辑维护，wiki-sync 不覆盖） -->
+  <view class="section glass-panel fade-up g-wrap" wx:if="{{char.guide}}">
+    <view class="section-head">
+      <text class="section-title">深度攻略</text>
+      <view class="g-head-right">
+        <text class="g-updated" wx:if="{{char.guide.updatedAt}}">更新 {{char.guide.updatedAt}}</text>
+        <text class="g-edit-btn" wx:if="{{isAdmin}}" bindtap="goEditGuide">✎ 编辑</text>
+      </view>
+    </view>
+
+    <!-- 模块导航（横向锚点） -->
+    <scroll-view class="g-nav" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="g-nav-item" bindtap="scrollTo" data-target="g-skills">技能</view>
+      <view class="g-nav-item" bindtap="scrollTo" data-target="g-chain">环链</view>
+      <view class="g-nav-item" bindtap="scrollTo" data-target="g-grow">养成</view>
+      <view class="g-nav-item" bindtap="scrollTo" data-target="g-equip">配装</view>
+      <view class="g-nav-item" bindtap="scrollTo" data-target="g-team">配队</view>
+    </scroll-view>
+
+    <!-- 一句话定位（管理员可编辑） -->
+    <view class="g-tagline" wx:if="{{char.tagline}}">
+      <text class="g-tagline-text">{{char.tagline}}</text>
+    </view>
+
+    <!-- 模块1：技能详解（手风琴折叠） -->
+    <view class="g-module" id="g-skills">
+      <view class="g-module-title">技能详解</view>
+      <block wx:if="{{char.guide.skills.length>0}}">
+        <view class="g-acc" wx:for="{{char.guide.skills}}" wx:key="name">
+          <view class="g-acc-head {{guideOpenSkill===index ? 'on' : ''}}" bindtap="toggleSkill" data-index="{{index}}">
+            <text class="g-skill-type">{{item.typeLabel}}</text>
+            <view class="g-acc-head-main">
+              <text class="g-skill-name">{{item.name}}</text>
+              <text class="g-skill-brief" wx:if="{{item.brief}}">{{item.brief}}</text>
+            </view>
+            <text class="g-acc-arrow">{{guideOpenSkill===index ? '−' : '+'}}</text>
+          </view>
+          <view class="g-acc-body" wx:if="{{guideOpenSkill===index}}">
+            <text class="g-desc-p" wx:for="{{item.desc}}" wx:for-item="p" wx:key="*this">{{p}}</text>
+            <view class="g-mech" wx:if="{{item.mechanics.length>0}}">
+              <view class="g-mech-item" wx:for="{{item.mechanics}}" wx:for-item="m" wx:key="title">
+                <text class="g-mech-title">◆ {{m.title}}</text>
+                <text class="g-mech-text">{{m.text}}</text>
+              </view>
+            </view>
+            <view class="g-levels" wx:if="{{item.levels.length>0}}">
+              <view class="g-level-row" wx:for="{{item.levels}}" wx:for-item="lv" wx:key="lv">
+                <text class="g-level-lv">Lv.{{lv.lv}}</text>
+                <text class="g-level-text">{{lv.text}}</text>
+              </view>
+            </view>
+            <text class="g-pending" wx:else>倍率数据整理中 · 待官方公布</text>
+            <text class="g-source" wx:if="{{item.source}}">来源：{{item.source}}</text>
+          </view>
+        </view>
+      </block>
+      <view class="g-empty" wx:else>技能详解整理中 · 待官方公布</view>
+    </view>
+
+    <!-- 模块2：环链（逐层卡片 + 性价比星级） -->
+    <view class="g-module" id="g-chain">
+      <view class="g-module-title">环链</view>
+      <block wx:if="{{char.guide.chain && char.guide.chain.nodes.length>0}}">
+        <view class="g-chain-node" wx:for="{{char.guide.chain.nodes}}" wx:key="layer">
+          <view class="g-chain-top">
+            <text class="g-chain-layer">环链·{{item.layer}}</text>
+            <text class="g-chain-name" wx:if="{{item.name}}">{{item.name}}</text>
+            <text class="g-chain-stars">{{item.stars}}</text>
+          </view>
+          <text class="g-chain-desc">{{item.desc}}</text>
+        </view>
+        <view class="g-chain-summary" wx:if="{{char.guide.chain.summary}}">
+          <text class="g-chain-summary-text">{{char.guide.chain.summary}}</text>
+        </view>
+        <view class="g-recommend" wx:if="{{char.guide.chain.recommend}}">推荐档位：{{char.guide.chain.recommend}}</view>
+      </block>
+      <view class="g-empty" wx:else>环链系统整理中 · 待官方公布</view>
+    </view>
+
+    <!-- 模块3：养成指南（材料清单 + 时之树优先级） -->
+    <view class="g-module" id="g-grow">
+      <view class="g-module-title">养成指南</view>
+      <block wx:if="{{char.guide.materials || char.guide.talents}}">
+        <block wx:if="{{char.guide.materials && char.guide.materials.breakthrough.length>0}}">
+          <view class="g-sub-title">升级与突破材料</view>
+          <view class="g-mat-row" wx:for="{{char.guide.materials.breakthrough}}" wx:key="name">
+            <text class="g-mat-name">{{item.name}}</text>
+            <text class="g-mat-count">{{item.count}}</text>
+            <text class="g-mat-source" wx:if="{{item.source}}">{{item.source}}</text>
+          </view>
+        </block>
+        <block wx:if="{{char.guide.materials && char.guide.materials.total.length>0}}">
+          <view class="g-sub-title">合计</view>
+          <view class="g-mat-row" wx:for="{{char.guide.materials.total}}" wx:key="name">
+            <text class="g-mat-name">{{item.name}}</text>
+            <text class="g-mat-count">{{item.count}}</text>
+            <text class="g-mat-source" wx:if="{{item.source}}">{{item.source}}</text>
+          </view>
+        </block>
+        <block wx:if="{{char.guide.talents && char.guide.talents.priority.length>0}}">
+          <view class="g-sub-title">时之树加点优先级</view>
+          <view class="g-talent-row" wx:for="{{char.guide.talents.priority}}" wx:key="order">
+            <view class="g-talent-top">
+              <text class="g-talent-order">{{index+1}}</text>
+              <text class="g-talent-name">{{item.nodeName}}</text>
+              <text class="g-talent-lv" wx:if="{{item.targetLv}}">{{item.targetLv}}</text>
+            </view>
+            <text class="g-talent-reason" wx:if="{{item.reason}}">{{item.reason}}</text>
+          </view>
+        </block>
+      </block>
+      <view class="g-empty" wx:else>养成指南整理中 · 待官方公布</view>
+    </view>
+
+    <!-- 模块4：武器与万相卡 -->
+    <view class="g-module" id="g-equip">
+      <view class="g-module-title">武器与万相卡</view>
+      <block wx:if="{{char.guide.weapons || char.guide.cards}}">
+        <block wx:if="{{char.guide.weapons && char.guide.weapons.recommend.length>0}}">
+          <view class="g-sub-title">武器推荐</view>
+          <view class="g-weapon-row" wx:for="{{char.guide.weapons.recommend}}" wx:key="name">
+            <text class="g-weapon-rank rank-{{index}}">{{item.rank}}</text>
+            <view class="g-weapon-main">
+              <text class="g-weapon-name">{{item.name}}</text>
+              <text class="g-weapon-reason" wx:if="{{item.reason}}">{{item.reason}}</text>
+            </view>
+          </view>
+        </block>
+        <block wx:if="{{char.guide.cards}}">
+          <block wx:if="{{char.guide.cards.slots.length>0}}">
+            <view class="g-sub-title">万相卡搭配（6 槽）</view>
+            <view class="g-card-slot" wx:for="{{char.guide.cards.slots}}" wx:key="cardName">
+              <text class="g-slot-tag {{item.type==='effect' ? 'effect' : 'attr'}}">{{item.type==='effect' ? '效果' : '属性'}}</text>
+              <view class="g-slot-main">
+                <text class="g-slot-name">{{item.cardName}}</text>
+                <text class="g-slot-reason" wx:if="{{item.reason}}">{{item.reason}}</text>
+              </view>
+            </view>
+          </block>
+          <block wx:if="{{char.guide.cards.attrPriority.length>0}}">
+            <view class="g-sub-title">属性类词条优先级</view>
+            <view class="g-priority-row" wx:for="{{char.guide.cards.attrPriority}}" wx:key="*this">
+              <text class="g-priority-order">{{index+1}}</text>
+              <text class="g-priority-text">{{item}}</text>
+            </view>
+          </block>
+          <block wx:if="{{char.guide.cards.effectPriority.length>0}}">
+            <view class="g-sub-title">效果类词条优先级</view>
+            <view class="g-priority-row" wx:for="{{char.guide.cards.effectPriority}}" wx:key="*this">
+              <text class="g-priority-order">{{index+1}}</text>
+              <text class="g-priority-text">{{item}}</text>
+            </view>
+          </block>
+          <text class="g-combo" wx:if="{{char.guide.cards.combo}}">组合效果：{{char.guide.cards.combo}}</text>
+        </block>
+      </block>
+      <view class="g-empty" wx:else>配装推荐整理中 · 待官方公布</view>
+    </view>
+
+    <!-- 模块5：配队思路 -->
+    <view class="g-module" id="g-team">
+      <view class="g-module-title">配队思路</view>
+      <block wx:if="{{char.guide.teams && (char.guide.teams.core || char.guide.teams.comps.length>0)}}">
+        <view class="g-team-core" wx:if="{{char.guide.teams.core}}">
+          <text class="g-team-core-label">核心机制</text>
+          <text class="g-team-core-text">{{char.guide.teams.core}}</text>
+        </view>
+        <view class="g-comp" wx:for="{{char.guide.teams.comps}}" wx:key="name">
+          <text class="g-comp-name">{{item.name}}</text>
+          <view class="g-comp-members">
+            <text class="g-comp-member" wx:for="{{item.members}}" wx:for-item="m" wx:key="*this">{{m}}</text>
+          </view>
+          <text class="g-comp-rotation" wx:if="{{item.rotation}}">循环轴：{{item.rotation}}</text>
+          <text class="g-comp-note" wx:if="{{item.note}}">{{item.note}}</text>
+        </view>
+        <block wx:if="{{char.guide.teams.alternatives.length>0}}">
+          <view class="g-sub-title">下位替代</view>
+          <view class="g-alt-row" wx:for="{{char.guide.teams.alternatives}}" wx:key="useWho">
+            <text class="g-alt-swap">{{item.replaceWho}} → {{item.useWho}}</text>
+            <text class="g-alt-reason" wx:if="{{item.reason}}">{{item.reason}}</text>
+          </view>
+        </block>
+      </block>
+      <view class="g-empty" wx:else>配队思路整理中 · 待官方公布</view>
+    </view>
+  </view>
+
+  <!-- 管理员：暂无深度攻略时的编写入口 -->
+  <view class="section glass-panel fade-up g-admin-entry" wx:if="{{isAdmin && !char.guide}}" bindtap="goEditGuide">
+    <text class="g-admin-entry-icon">✎</text>
+    <view class="g-admin-entry-main">
+      <text class="g-admin-entry-title">编写深度攻略</text>
+      <text class="g-admin-entry-desc">管理员可编辑技能/环链/养成/配装/配队攻略</text>
+    </view>
+    <text class="related-arrow">›</text>
+  </view>
+
+  <!-- 图解攻略（characters 集合 images 字段，云存储 fileID 直出，点击预览大图） -->
+  <view class="section glass-panel fade-up" id="gallery" wx:if="{{char.images && char.images.length>0}}">
+    <text class="section-title">图解攻略</text>
+    <view class="char-images">
+      <image
+        wx:for="{{char.images}}"
+        wx:key="*this"
+        class="char-img"
+        src="{{item}}"
+        mode="widthFix"
+        lazy-load="{{true}}"
+        bindtap="previewCharImg"
+        data-index="{{index}}"
+      ></image>
+    </view>
+  </view>
+
+  <!-- 关联攻略 -->
+  <view class="section glass-panel fade-up" wx:if="{{relatedArticles.length>0}}">
+    <view class="section-head">
+      <text class="section-title">相关攻略</text>
+    </view>
+    <view class="related-item fade-up" hover-class="press-scale" wx:for="{{relatedArticles}}" wx:key="_id" bindtap="goArticle" data-id="{{item._id}}">
+      <image class="related-cover" src="{{item.thumb || item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="relatedArticles[{{index}}].thumb"></image>
+      <view class="related-info">
+        <text class="related-title ellipsis-2">{{item.title}}</text>
+        <view class="related-meta">
+          <text class="meta-text">{{item.author}}</text>
+        </view>
+      </view>
+      <text class="related-arrow">›</text>
+    </view>
+  </view>
+
+  <view class="glass-copyright">{{copyright}}</view>
+</view>

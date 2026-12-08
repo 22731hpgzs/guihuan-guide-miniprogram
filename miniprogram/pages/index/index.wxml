@@ -1,0 +1,185 @@
+<!--pages/index/index.wxml - 首页（颂灵者情报风格）-->
+<view class="page fade-in">
+  <!-- 顶部状态栏占位（自定义导航栏：动态适配状态栏高度） -->
+  <view class="status-bar" style="height:{{statusBarH}}px"></view>
+
+  <!-- 顶部 LOGO 区 -->
+  <view class="home-header fade-up" style="animation-delay:60ms">
+    <image class="home-logo" src="/images/logo/logo.png" mode="aspectFit"></image>
+    <view class="home-meta">
+      <text class="home-meta-name">跃入时间之环</text>
+      <text class="home-meta-uid">全平台预约中 · 一周目测试已结束</text>
+    </view>
+  </view>
+
+  <!-- 活动日历横幅（置顶常驻：有活动时自动展示最近活动+倒计时，无活动时显示占位；点击进活动日历页） -->
+  <view class="activity-banner glass-panel fade-up" style="animation-delay:80ms" bindtap="goCalendar" hover-class="press-scale" hover-stay-time="80">
+    <view class="activity-accent"></view>
+    <view class="activity-body" wx:if="{{activityBanner}}">
+      <view class="activity-title-row">
+        <text class="activity-tag {{activityBanner.statusClass}}">{{activityBanner.statusText}}</text>
+        <text class="activity-title ellipsis">{{activityBanner.name}}</text>
+      </view>
+      <text class="activity-countdown">{{activityBanner.countdownText}}</text>
+    </view>
+    <view class="activity-body" wx:else>
+      <view class="activity-title-row">
+        <text class="activity-tag upcoming">活动日历</text>
+        <text class="activity-title">暂无活动安排</text>
+      </view>
+      <text class="activity-countdown">活动上线后将在此提醒</text>
+    </view>
+    <text class="recruit-arrow">›</text>
+  </view>
+
+  <!-- 招募公告横幅（紧凑两行：标签+标题 / QQ群号，点击复制） -->
+  <view wx:if="{{recruit}}" class="recruit-banner glass-panel fade-up" style="animation-delay:100ms" bindtap="goRecruit" hover-class="press-scale" hover-stay-time="80">
+    <view class="recruit-accent"></view>
+    <view class="recruit-body">
+      <view class="recruit-title-row">
+        <text class="recruit-tag">招募公告</text>
+        <text class="recruit-title ellipsis">{{recruit.title}}</text>
+      </view>
+      <view class="recruit-qq">
+        <text class="recruit-qq-label">QQ群</text>
+        <text class="recruit-qq-num">1106443778</text>
+        <text class="recruit-qq-tip">点击复制</text>
+      </view>
+    </view>
+    <text class="recruit-arrow">›</text>
+  </view>
+
+  <!-- 1. 已公开颂灵者 iCON 行（透明、与下方主视觉连接） -->
+  <view class="up-panel fade-up" style="animation-delay:140ms">
+    <view class="panel-header">
+      <view class="panel-title-wrap">
+        <view class="panel-title-bar"></view>
+        <text class="panel-title">{{homeSection.title}}</text>
+      </view>
+      <text class="panel-version">{{homeSection.subtitle}}</text>
+    </view>
+    <scroll-view class="hex-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="hex-list">
+        <view
+          class="hex-item {{currentUpIndex===index?'active':''}}"
+          wx:for="{{upPool}}"
+          wx:key="_id"
+          bindtap="switchUp"
+          data-index="{{index}}"
+          data-id="{{item._id}}"
+        >
+          <image class="hex-portrait" src="{{item.portrait}}" mode="aspectFill" binderror="onImgError" data-patch="upPool[{{index}}].portrait"></image>
+          <text class="hex-name ellipsis">{{item.name}}</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 2. 当前选中角色主视觉（任务28：加载中/网络异常时由 status-view 接管） -->
+  <status-view
+    wx:if="{{status}}"
+    status="{{status}}"
+    loadingText="正在加载颂灵者情报…"
+    bind:retry="onStatusRetry"
+  ></status-view>
+  <view wx:if="{{currentUp && heroAnim && !status}}" class="up-hero fade-up" style="animation-delay:220ms">
+    <image class="up-hero-img" src="{{currentUp.cover}}" mode="aspectFill" binderror="onImgError" data-patch="currentUp.cover"></image>
+    <view class="up-hero-mask"></view>
+    <view class="up-hero-info">
+      <text class="up-hero-name">{{currentUp.name}}</text>
+      <text class="up-hero-name-en">{{currentUp.nameEn}}</text>
+      <view class="up-hero-rank-row">
+        <view class="rank-badge">S</view>
+        <view class="rank-tag-row">
+          <text class="up-tag element-tag">{{currentUp.element}}属性</text>
+          <text class="up-tag position-tag">{{currentUp.position}}</text>
+        </view>
+      </view>
+      <text class="up-hero-desc ellipsis-2">{{currentUp.desc}}</text>
+        <view class="up-hero-spirit">
+          <text class="spirit-label">契约使灵</text>
+          <text class="spirit-name">{{currentUp.spiritName}} · {{currentUp.spiritEn}}</text>
+        </view>
+      </view>
+      <view class="up-hero-btn hover-press" hover-class="press-scale" bindtap="goRoleDetail" data-id="{{currentUp._id}}">查看角色详情 ›</view>
+    </view>
+
+  <!-- 3. 板块功能按钮（养成指南/角色攻略/动画短片/PV专区） -->
+  <view class="action-grid fade-up" style="animation-delay:300ms">
+    <view class="action-btn glass-panel" hover-class="press-scale" bindtap="goRoleAction" data-action="guide">养成指南</view>
+    <view class="action-btn glass-panel" hover-class="press-scale" bindtap="goRoleAction" data-action="show">角色攻略</view>
+    <view class="action-btn glass-panel" hover-class="press-scale" bindtap="goRoleAction" data-action="mv">动画短片</view>
+    <view class="action-btn glass-panel" hover-class="press-scale" bindtap="goPV">PV专区</view>
+  </view>
+
+  <!-- 4. 工具分类 -->
+  <view class="tools-grid fade-up" style="animation-delay:380ms">
+    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goMap">
+      <view class="tool-icon-wrap">
+        <text class="tool-icon">◈</text>
+      </view>
+      <text class="tool-name">互动地图</text>
+    </view>
+    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goTab" data-tab="role">
+      <view class="tool-icon-wrap">
+        <text class="tool-icon">✧</text>
+      </view>
+      <text class="tool-name">颂灵者图鉴</text>
+    </view>
+    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goPV">
+      <view class="tool-icon-wrap">
+        <text class="tool-icon">▶</text>
+      </view>
+      <text class="tool-name">PV专区</text>
+    </view>
+    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goFeedback">
+      <view class="tool-icon-wrap">
+        <text class="tool-icon">✎</text>
+      </view>
+      <text class="tool-name">意见反馈</text>
+    </view>
+    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goRedeem">
+      <view class="tool-icon-wrap">
+        <text class="tool-icon">❖</text>
+      </view>
+      <text class="tool-name">兑换码</text>
+    </view>
+    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goCalendar">
+      <view class="tool-icon-wrap">
+        <text class="tool-icon">◷</text>
+      </view>
+      <text class="tool-name">活动日历</text>
+    </view>
+  </view>
+
+  <!-- 5. 官方热点资讯 -->
+  <view class="news-panel glass-panel fade-up" style="animation-delay:460ms">
+    <view class="panel-header">
+      <view class="panel-title-wrap">
+        <view class="panel-title-bar news-bar"></view>
+        <text class="panel-title">官方热点资讯</text>
+      </view>
+      <text class="panel-version">来源 · 归环官方</text>
+    </view>
+    <view class="news-item" hover-class="press-scale" wx:for="{{hotNews}}" wx:key="_id" bindtap="goHotNews" data-item="{{item}}">
+      <image class="news-cover" src="{{item.thumb || item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="hotNews[{{index}}].thumb"></image>
+      <view class="news-info">
+        <view class="news-title-row">
+          <text class="news-tag">{{item.tag}}</text>
+          <text class="news-title ellipsis">{{item.title}}</text>
+        </view>
+        <text class="news-summary ellipsis-2">{{item.summary}}</text>
+        <view class="news-meta">
+          <text class="news-source">{{item.source}}</text>
+          <text class="news-date">{{item.date}}</text>
+        </view>
+      </view>
+      <text class="news-arrow">›</text>
+    </view>
+  </view>
+
+  <view class="glass-copyright">{{copyright}}</view>
+</view>
+
+<!-- 首次打开隐私弹窗（已同意过则自动隐藏） -->
+<privacy-popup />

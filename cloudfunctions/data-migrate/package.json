@@ -1,0 +1,12 @@
+{
+  "name": "data-migrate",
+  "version": "1.0.0",
+  "description": "角色/使灵/资讯数据迁移至云开发数据库集合",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  },
+  "engines": {
+    "node": "16.x"
+  }
+}

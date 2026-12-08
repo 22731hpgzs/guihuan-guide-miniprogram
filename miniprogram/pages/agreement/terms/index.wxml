@@ -1,0 +1,83 @@
+<!--pages/agreement/terms/index.wxml - 用户服务协议（无登录版）-->
+<view class="agr-page safe-top safe-bottom">
+
+  <!-- 头部 -->
+  <view class="agr-head glass-panel">
+    <text class="agr-title">用户服务协议</text>
+    <text class="agr-en">TERMS OF SERVICE</text>
+    <text class="agr-meta">生效日期：2026年8月24日</text>
+    <text class="agr-meta-line">更新日期：2026年8月24日</text>
+  </view>
+
+  <!-- 一、协议的接受 -->
+  <view class="agr-section glass-panel">
+    <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>一、协议的接受与适用范围</text></view>
+    <text class="agr-p">本协议是您与<text class="agr-strong">归环攻略组</text>（以下简称"我们"）之间关于使用"归环攻略组"微信小程序所订立的协议。我们在您首次打开小程序时会向您提示本协议及《隐私政策》，请您仔细阅读。当您阅读并同意本协议后，即表示您已充分阅读、理解并接受本协议的全部内容。</text>
+    <text class="agr-p">如您不同意本协议的任何内容，请停止使用本小程序。</text>
+  </view>
+
+  <!-- 二、服务性质 -->
+  <view class="agr-section glass-panel">
+    <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>二、服务性质</text></view>
+    <text class="agr-p"><text class="agr-strong">（一）非盈利志愿性质。</text>归环攻略组是玩家自发组建的志愿攻略团队，本小程序由志愿者利用业余时间开发与维护，为<text class="agr-strong">非盈利、完全免费</text>的游戏攻略查询工具。</text>
+    <text class="agr-p"><text class="agr-strong">（二）无付费、无登录。</text>本小程序不提供任何付费项目、充值、会员或交易功能，不设账号注册与登录体系。您无需提供任何个人信息即可使用全部浏览、查询、收藏（本地）功能。</text>
+    <text class="agr-p"><text class="agr-strong">（三）服务内容。</text>包括角色资料、攻略文章、互动地图、活动日历、兑换码聚合等查询浏览功能，具体以小程序实际提供为准。我们可能根据游戏版本进展、志愿维护人力等情况增删或调整部分功能。</text>
+  </view>
+
+  <!-- 三、用户提交内容 -->
+  <view class="agr-section glass-panel">
+    <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>三、用户提交内容</text></view>
+    <text class="agr-p">当您通过"意见反馈"、地图报错等入口提交 Bug 反馈、攻略纠错或其他建议内容时，即表示您<text class="agr-strong">同意将该等内容无偿授权给我们</text>，用于核实、修正、更新攻略内容及改进小程序功能。</text>
+    <text class="agr-list">
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">该授权为非排他性、无偿、不可撤销的授权，我们无需为此向您支付任何报酬；</text></view>
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">您应确保所提交的内容为本人原创或已获得合法授权，且不侵犯任何第三方的合法权益；</text></view>
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">请勿在提交内容中包含您的个人敏感信息（如真实姓名、身份证号、联系方式等）。</text></view>
+    </text>
+    <text class="agr-p">若因您提交的内容引发任何第三方主张权利，由您自行承担相应责任。</text>
+  </view>
+
+  <!-- 四、知识产权 -->
+  <view class="agr-section glass-panel">
+    <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>四、知识产权</text></view>
+    <text class="agr-p"><text class="agr-strong">（一）攻略内容。</text>本小程序中的攻略文本、地图点位数据、整理归纳的资料等内容，其知识产权归<text class="agr-strong">归环攻略组志愿团队</text>所有。</text>
+    <text class="agr-p"><text class="agr-strong">（二）游戏素材。</text>本小程序中出现的游戏名称、角色形象、立绘、音乐、视频及其他游戏美术素材，其著作权及相关权利均归<text class="agr-strong">《归环》游戏官方（开发商）</text>所有。本小程序作为非官方玩家攻略工具，仅在合理范围内为介绍、评论目的引用，<text class="agr-strong">非官方出品</text>。</text>
+    <text class="agr-p"><text class="agr-strong">（三）使用限制。</text>未经权利人书面许可，任何人不得对小程序内的攻略数据、地图点位数据进行<text class="agr-strong">批量爬取、抓取</text>，不得将上述内容用于<text class="agr-strong">任何商业用途或二次商用</text>，不得删除或遮挡内容中的权利声明。</text>
+    <text class="agr-p"><text class="agr-strong">（四）微信平台。</text>"微信"及相关商标归腾讯公司所有。</text>
+  </view>
+
+  <!-- 五、免责声明 -->
+  <view class="agr-section glass-panel">
+    <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>五、免责声明</text></view>
+    <text class="agr-p"><text class="agr-strong">（一）内容仅供参考。</text>攻略内容由志愿者基于游戏版本整理，游戏版本更新频繁，我们<text class="agr-strong">不保证</text>攻略内容完全准确、完整、及时，相关内容仅供参考，请以游戏实际内容为准。</text>
+    <text class="agr-p"><text class="agr-strong">（二）不承诺持续运营。</text>本小程序为志愿维护项目，我们不承诺永久运营。若游戏版本下线、志愿团队解散或其他原因导致服务终止，我们将尽力提前公告，且无需承担任何赔偿责任。</text>
+    <text class="agr-p"><text class="agr-strong">（三）功能可用性。</text>因网络故障、云服务维护、不可抗力等非我们过错的原因导致的服务中断或数据延迟，我们不承担由此造成的损失，但会尽合理努力减少对您造成的影响。</text>
+    <text class="agr-p"><text class="agr-strong">（四）责任限制。</text>在法律允许的最大范围内，我们对因使用或无法使用本小程序导致的任何间接、附带、特殊或后果性损失不承担责任。</text>
+  </view>
+
+  <!-- 六、协议的变更与终止 -->
+  <view class="agr-section glass-panel">
+    <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>六、协议的变更与终止</text></view>
+    <text class="agr-p">我们可能适时修订本协议。当协议条款发生重大变更时，我们会通过小程序内弹窗提示等显著方式通知您。若您在协议更新后继续使用本小程序，即表示接受更新后的协议。</text>
+    <text class="agr-p">您可随时停止使用并删除本小程序以终止本协议；由于本小程序不设账号体系，删除小程序后本地数据将同步清除。</text>
+  </view>
+
+  <!-- 七、法律适用与争议处理 -->
+  <view class="agr-section glass-panel">
+    <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>七、法律适用与争议处理</text></view>
+    <text class="agr-p">本协议的订立、执行与解释均适用<text class="agr-strong">中华人民共和国法律</text>。</text>
+    <text class="agr-p">因本协议或使用本小程序产生的任何争议，双方应本着<text class="agr-strong">友好协商</text>的原则解决；协商不成的，任何一方均可向我们所在地有管辖权的人民法院提起诉讼。</text>
+    <text class="agr-p">本协议未尽事宜，依照微信小程序平台运营规范及相关法律法规执行。</text>
+  </view>
+
+  <!-- 八、联系方式 -->
+  <view class="agr-section glass-panel">
+    <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>八、联系方式</text></view>
+    <text class="agr-p">如您对本协议有任何疑问，可通过小程序内"我的 - 意见反馈"提交，或发送邮件至以下邮箱与我们联系：</text>
+    <text class="agr-list">
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">反馈邮箱：3039220593@qq.com。</text></view>
+    </text>
+  </view>
+
+  <text class="agr-footer">— 归环攻略组 · 非盈利志愿团队 —</text>
+  <text class="agr-footer">本协议最终解释权归归环攻略组所有</text>
+</view>

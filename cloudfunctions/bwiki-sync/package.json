@@ -1,0 +1,10 @@
+{
+  "name": "bwiki-sync",
+  "version": "1.0.0",
+  "description": "BWiki 数据同步中转：拉取→解析→版本对比→写云数据库→图片转存云存储",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  },
+  "engines": { "node": "16.x" }
+}

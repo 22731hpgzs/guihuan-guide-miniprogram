@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "战斗养成工具",
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "nav-bar": "/components/nav-bar/index"
+  }
+}

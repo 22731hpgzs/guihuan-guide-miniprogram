@@ -1,0 +1,49 @@
+<!--pages/feedback/index.wxml - 意见反馈-->
+<view class="page">
+  <nav-bar title="意见反馈"></nav-bar>
+
+  <!-- 隐私拒绝提示条：拒绝后反馈功能置灰，仅浏览功能不受影响 -->
+  <view class="privacy-lock glass-panel" wx:if="{{feedbackLocked}}">
+    <text class="privacy-lock-icon">🔒</text>
+    <view class="privacy-lock-text">
+      <text class="privacy-lock-title">反馈功能暂不可用</text>
+      <text class="privacy-lock-desc">您未同意《隐私政策》，提交反馈需要您的同意。浏览、查询等全部攻略功能不受影响。</text>
+    </view>
+    <view class="privacy-lock-btn" catchtap="goPrivacy">去查看</view>
+  </view>
+
+  <view class="form-card glass-panel {{feedbackLocked ? 'locked' : ''}}">
+    <!-- 反馈类型 -->
+    <view class="form-item">
+      <text class="form-label">反馈类型</text>
+      <view class="type-chips">
+        <text class="type-chip {{form.type===item?'active':''}}" hover-class="press-scale" wx:for="{{typeOptions}}" wx:key="*this" bindtap="selectType" data-type="{{item}}">{{item}}</text>
+      </view>
+    </view>
+
+    <!-- 描述 -->
+    <view class="form-item">
+      <text class="form-label">问题描述</text>
+      <textarea class="form-textarea" placeholder="请详细描述你遇到的问题或建议..." placeholder-style="color:#6E7A94" value="{{form.desc}}" bindinput="onDescInput" maxlength="500" />
+      <text class="char-count">{{form.desc.length}}/500</text>
+    </view>
+
+    <!-- 截图 -->
+    <view class="form-item">
+      <text class="form-label">截图（最多3张）</text>
+      <view class="img-list">
+        <view class="img-item" wx:for="{{form.images}}" wx:key="*this">
+          <image class="preview-img" src="{{item}}" mode="aspectFill" bindtap="previewImg" data-src="{{item}}"></image>
+          <view class="img-del" bindtap="removeImg" data-index="{{index}}">×</view>
+        </view>
+        <view class="img-add" bindtap="chooseImg" wx:if="{{form.images.length<3}}">
+          <text class="add-icon">+</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="submit-btn glass-btn-primary {{feedbackLocked ? 'locked' : ''}}" bindtap="submit">提交反馈</view>
+
+  <view class="tip-text">反馈提交后，攻略组会尽快处理，感谢你的支持！</view>
+</view>

@@ -1,0 +1,74 @@
+<!--pages/redeem/index.wxml - 兑换码聚合页-->
+<view class="page">
+  <!-- 液态玻璃自定义导航栏 -->
+  <nav-bar title="兑换码">
+    <view slot="right" class="sub-btn" hover-class="hl-tap" bindtap="subscribeNew">上新提醒</view>
+  </nav-bar>
+
+  <!-- 任务28：全局状态（加载动画 / 空状态 / 网络异常重试） -->
+  <status-view
+    status="{{status}}"
+    text="暂无兑换码"
+    subText="新兑换码上线后会第一时间推送提醒"
+    loadingText="正在加载兑换码…"
+    bind:retry="onStatusRetry"
+  ></status-view>
+
+  <!-- 兑换码列表（按时间倒序） -->
+  <view wx:if="{{!status}}" class="code-list">
+    <view class="code-card glass-panel fade-up" wx:for="{{list}}" wx:key="_id">
+      <!-- 第一行：码值 + 复制按钮 -->
+      <view class="code-main">
+        <view class="code-value-wrap">
+          <text class="code-value ellipsis">{{item.code}}</text>
+          <text class="code-status {{item.expired ? 'expired' : 'valid'}}">{{item.expired ? '已过期' : '有效'}}</text>
+        </view>
+        <view class="copy-btn {{item.expired ? 'disabled' : ''}}" hover-class="hl-tap" catchtap="copyCode" data-code="{{item.code}}">复制</view>
+      </view>
+      <!-- 第二行：奖励内容 -->
+      <view class="code-reward">
+        <text class="code-reward-label">奖励</text>
+        <text class="code-reward-text">{{item.reward}}</text>
+      </view>
+      <!-- 第三行：来源 / 过期时间 / 管理员删除 -->
+      <view class="code-meta">
+        <text class="code-source ellipsis" wx:if="{{item.source}}">{{item.source}}</text>
+        <text class="code-expire">{{item.expireText}}</text>
+        <text class="code-del" wx:if="{{adminMode}}" catchtap="removeCode" data-id="{{item._id}}" data-code="{{item.code}}">删除</text>
+      </view>
+    </view>
+
+    <view class="code-tip">兑换码来源官方活动与社媒，以游戏内实际兑换结果为准</view>
+  </view>
+
+  <!-- 管理员：立即同步官方动态 / 新增兑换码 -->
+  <view wx:if="{{adminMode && !status}}" class="admin-panel glass-panel">
+    <view class="admin-sync-row" hover-class="hl-tap-item" bindtap="syncOfficial">
+      <text class="admin-title">立即同步官方动态</text>
+      <text class="admin-sync-state">{{syncing ? '同步中…' : 'QQ频道 · 微博 · 每30分钟自动同步'}}</text>
+    </view>
+    <view class="admin-header" hover-class="hl-tap-item" bindtap="toggleForm">
+      <text class="admin-title">管理员 · 新增兑换码</text>
+      <text class="admin-arrow">{{showForm ? '▾' : '›'}}</text>
+    </view>
+    <block wx:if="{{showForm}}">
+      <view class="form-row">
+        <text class="form-label">码值 *</text>
+        <input class="form-input" placeholder="如 GUILUN2026" placeholder-style="color:#9AA3B8" value="{{form.code}}" data-field="code" bindinput="onFormInput" />
+      </view>
+      <view class="form-row">
+        <text class="form-label">奖励内容 *</text>
+        <input class="form-input" placeholder="如 体力×100、抽卡券×1" placeholder-style="color:#9AA3B8" value="{{form.reward}}" data-field="reward" bindinput="onFormInput" />
+      </view>
+      <view class="form-row">
+        <text class="form-label">来源</text>
+        <input class="form-input" placeholder="如 官方直播 / 公众号" placeholder-style="color:#9AA3B8" value="{{form.source}}" data-field="source" bindinput="onFormInput" />
+      </view>
+      <view class="form-row">
+        <text class="form-label">过期时间</text>
+        <input class="form-input" placeholder="2026-01-01 或 2026-01-01 10:00，留空长期有效" placeholder-style="color:#9AA3B8" value="{{form.expireText}}" data-field="expireText" bindinput="onFormInput" />
+      </view>
+      <view class="form-submit" hover-class="hl-tap" bindtap="submitCode">{{submitting ? '提交中…' : '添加并推送提醒'}}</view>
+    </block>
+  </view>
+</view>

@@ -1,0 +1,101 @@
+/* pages/feedback/index.wxss - 意见反馈（归环风格） */
+.page { padding: 0 24rpx 40rpx; }
+.page-header { display: flex; align-items: center; padding: 20rpx 0; gap: 16rpx; }
+/* 归环返回按钮 */
+.back-btn {
+  width: 76rpx; height: 76rpx; border-radius: 50%;
+  background: #484847;
+  font-size: 44rpx; color: #FFFFFF; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  padding-bottom: 4rpx;
+  box-shadow: 0 4rpx 14rpx rgba(31,34,64,0.3);
+}
+.back-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  border: var(--card-border);
+}
+.back-btn::after {
+  content: '';
+  position: absolute; inset: 6rpx;
+  border-radius: 50%;
+  border: 1rpx solid #D4C29B;
+  background:
+    radial-gradient(circle at 78% 78%, #8375FF 0 4rpx, transparent 4.5rpx),
+    radial-gradient(circle at 72% 26%, #75A2FF 0 3.5rpx, transparent 4rpx);
+}
+.page-title { font-size: 36rpx; font-weight: 700; color: #1F2240; }
+
+.form-card { padding: 32rpx; margin-bottom: 32rpx; border-radius: var(--card-radius); }
+.form-item { margin-bottom: 32rpx; }
+.form-item:last-child { margin-bottom: 0; }
+.form-label { font-size: 28rpx; color: #1F2240; font-weight: 600; display: block; margin-bottom: 16rpx; }
+
+.type-chips { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.type-chip {
+  font-size: 24rpx; color: #4A5568;
+  padding: 12rpx 28rpx; border: 1rpx solid rgba(31,34,64,0.15);
+  border-radius: 999rpx;
+  background: #FFFFFF;
+}
+.type-chip.active {
+  color: #FFFFFF; font-weight: 600;
+  border-color: #6951FF;
+  background: linear-gradient(90deg, #6951FF 0%, #3FAAF0 60%, #5AE6FF 100%);
+  box-shadow: 0 4rpx 12rpx rgba(105,81,255,0.25);
+}
+
+.form-textarea {
+  width: 100%; height: 240rpx; background: #F7F8FC;
+  border: 1rpx solid rgba(31,34,64,0.12); border-radius: var(--card-radius-sm);
+  padding: 20rpx; font-size: 26rpx; color: #1F2240;
+  box-sizing: border-box;
+}
+.char-count { font-size: 20rpx; color: #66718B; text-align: right; margin-top: 8rpx; display: block; }
+
+.img-list { display: flex; gap: 16rpx; flex-wrap: wrap; }
+.img-item { position: relative; width: 160rpx; height: 160rpx; }
+.preview-img { width: 100%; height: 100%; border-radius: var(--card-radius-sm); border: 1rpx solid rgba(207,189,151,0.6); }
+.img-del {
+  position: absolute; top: -10rpx; right: -10rpx;
+  width: 36rpx; height: 36rpx; border-radius: 50%;
+  background: rgba(224,82,82,0.9); color: #fff;
+  font-size: 24rpx; display: flex; align-items: center; justify-content: center;
+}
+.img-add {
+  width: 160rpx; height: 160rpx;
+  border: var(--card-border-width) dashed #CFBD97; border-radius: var(--card-radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(207,189,151,0.06);
+}
+.add-icon { font-size: 56rpx; color: #CFBD97; }
+
+.submit-btn { text-align: center; padding: 24rpx; margin: 0 24rpx; }
+.tip-text { font-size: 22rpx; color: #66718B; text-align: center; margin-top: 24rpx; }
+
+/* ===== 隐私拒绝锁定态 ===== */
+.privacy-lock {
+  display: flex;
+  align-items: center;
+  margin: 20rpx 24rpx;
+  padding: 24rpx;
+  gap: 16rpx;
+}
+.privacy-lock-icon { font-size: 40rpx; flex-shrink: 0; }
+.privacy-lock-text { flex: 1; min-width: 0; display: block; }
+.privacy-lock-title { display: block; font-size: 28rpx; font-weight: 600; color: #B08900; }
+.privacy-lock-desc { display: block; margin-top: 6rpx; font-size: 22rpx; line-height: 1.6; color: #66718B; }
+.privacy-lock-btn {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: #6951FF;
+  border: 1rpx solid rgba(105,81,255,0.45);
+  border-radius: 999rpx;
+  padding: 10rpx 24rpx;
+}
+.privacy-lock-btn:active { opacity: 0.6; }
+
+/* 表单与提交按钮置灰 */
+.form-card.locked { opacity: 0.55; pointer-events: none; }
+.submit-btn.locked { opacity: 0.55; }
