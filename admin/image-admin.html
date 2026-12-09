@@ -393,6 +393,7 @@ details[open] summary { margin-bottom: 10px; }
   var state = {
     app: null,
     connected: false,
+    mode: '',      // auth | anonymous | guest
     items: []      // {id, file, name, type, path, fileID, status, error, thumb}
   };
   var seq = 0;
@@ -465,33 +466,54 @@ details[open] summary { margin-bottom: 10px; }
     $('btnConnect').disabled = true;
     $('btnConnect').textContent = '连接中…';
 
+    var app;
     try {
-      var app = cloudbase.init({ env: env });
-      var auth = app.auth({ persistence: 'local' });
-
-      var doLogin = function () {
-        if (auth.hasLoginState && auth.hasLoginState()) return Promise.resolve();
-        if (typeof auth.signInAnonymously === 'function') return auth.signInAnonymously();
-        if (typeof auth.anonymousAuthProvider === 'function') return auth.anonymousAuthProvider().signIn();
-        return Promise.resolve();
-      };
-
-      doLogin().then(function () {
-        state.app = app;
-        state.connected = true;
-        $('dot').className = 'dot on';
-        $('connText').textContent = '已连接';
-        $('btnConnect').textContent = '已连接';
-        localStorage.setItem('gh_env', env);
-        toast('连接成功，可以开始上传');
-        refreshButtons();
-        connectHooks.forEach(function (fn) { try { fn(app) } catch (e) { console.error(e) } });
-      }).catch(function (e) {
-        throw e;
-      });
+      app = cloudbase.init({ env: env });
     } catch (e) {
       onConnectFail(e);
+      return;
     }
+    var auth = app.auth({ persistence: 'local' });
+
+    var tryLogin = function () {
+      if (auth.hasLoginState && auth.hasLoginState()) return Promise.resolve('auth');
+      if (typeof auth.signInAnonymously === 'function') {
+        return auth.signInAnonymously().then(function () { return 'anonymous'; });
+      }
+      if (typeof auth.anonymousAuthProvider === 'function') {
+        return auth.anonymousAuthProvider().signIn().then(function () { return 'anonymous'; });
+      }
+      return Promise.resolve('guest');
+    };
+
+    // 探测云函数是否真能调通：口令故意给错，只看是否返回业务结果（而不是鉴权错误）
+    var probe = function () {
+      return app.callFunction({ name: 'admin-api', data: { action: 'login', password: '__probe__' } })
+        .then(function (res) {
+          var r = res && res.result;
+          if (r && typeof r.code === 'number') return true;
+          throw new Error('云函数 admin-api 返回格式异常，请确认已部署最新版本');
+        });
+    };
+
+    tryLogin().catch(function (e) {
+      // 匿名登录没开：退到「未登录直连」，依赖环境的「未登录用户访问云资源」开关
+      console.warn('[auth] 匿名登录不可用，改用未登录直连：', (e && (e.message || e.errMsg)) || e);
+      return 'guest';
+    }).then(function (mode) {
+      return probe().then(function () { return mode; });
+    }).then(function (mode) {
+      state.app = app;
+      state.connected = true;
+      state.mode = mode;
+      $('dot').className = 'dot on';
+      $('connText').textContent = mode === 'guest' ? '已连接 · 未登录' : '已连接';
+      $('btnConnect').textContent = '已连接';
+      localStorage.setItem('gh_env', env);
+      toast(mode === 'guest' ? '连接成功（未登录直连）' : '连接成功，可以开始上传');
+      refreshButtons();
+      connectHooks.forEach(function (fn) { try { fn(app) } catch (e) { console.error(e) } });
+    }).catch(onConnectFail);
   }
 
   function onConnectFail(e) {
@@ -503,11 +525,18 @@ details[open] summary { margin-bottom: 10px; }
     $('btnConnect').textContent = '重试连接';
     toast('连接失败：' + msg, true);
     console.error('[connect]', e);
-    // 常见原因提示
-    if (/anonymous|匿名|AUTH|login/i.test(msg)) {
-      setTimeout(function () {
-        toast('需要在云开发控制台开启「匿名登录」', true);
-      }, 2700);
+
+    var hint = '';
+    if (/domain|origin|referer|whitelist|来源|安全域名|403|forbidden/i.test(msg)) {
+      hint = '把当前网址加入 WEB 安全域名（设置 → 其他设置）';
+    } else if (/not found|FUNCTION_NOT_FOUND|function.*exist/i.test(msg)) {
+      hint = '云函数 admin-api 未部署，先部署再连';
+    } else if (/anonymous|匿名|login|AUTH|未登录|INVALID_OPERATION|100007|permission/i.test(msg)) {
+      hint = '需开启「未登录用户访问云资源」（设置 → 权限设置）';
+    }
+    if (hint) {
+      setTimeout(function () { toast(hint, true); }, 2700);
+      $('connText').title = hint;
     }
   }
 
