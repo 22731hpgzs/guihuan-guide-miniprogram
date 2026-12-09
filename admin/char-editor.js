@@ -61,7 +61,12 @@
       if (r.code === 401) {
         S.token = '';
         try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
-        showGate('登录已失效，请重新输入口令');
+        // 统一走全页门禁，而不是只弹本页的小闸门
+        if (window.ADMIN && window.ADMIN.relock) {
+          window.ADMIN.relock('登录已失效，请重新输入口令');
+        } else {
+          showGate('登录已失效，请重新输入口令');
+        }
         throw new Error(r.msg || '未登录');
       }
       if (r.code !== 0) throw new Error(r.msg || ('接口错误 ' + r.code));

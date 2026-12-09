@@ -51,13 +51,19 @@
     var a = window.ADMIN && window.ADMIN.getApp();
     if (!a) return Promise.reject(new Error('未连接云环境，请先点右上角「连接云存储」'));
     var tk = getToken();
-    if (!tk) return Promise.reject(new Error('需要管理员口令，请先到「角色词条」页登录'));
+    if (!tk) {
+      if (window.ADMIN && window.ADMIN.relock) window.ADMIN.relock('需要口令才能体检，请重新输入');
+      return Promise.reject(new Error('需要管理员口令'));
+    }
     return a.callFunction({
       name: API,
       data: Object.assign({ action: action, token: tk }, data || {})
     }).then(function (res) {
       var r = (res && res.result) || {};
-      if (r.code === 401) throw new Error('登录已失效，请到「角色词条」页重新输入口令');
+      if (r.code === 401) {
+        if (window.ADMIN && window.ADMIN.relock) window.ADMIN.relock('登录已失效，请重新输入口令');
+        throw new Error('登录已失效，请重新输入口令');
+      }
       if (r.code !== 0) throw new Error(r.msg || ('接口错误 ' + r.code));
       return r.data;
     });

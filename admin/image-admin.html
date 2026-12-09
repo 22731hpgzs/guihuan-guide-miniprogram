@@ -225,9 +225,66 @@ details[open] summary { margin-bottom: 10px; }
 .acct-tip.err { color: #FF8A8A; }
 .acct-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 
+/* 全页口令门禁 */
+.lock-mask {
+  position: fixed; inset: 0; z-index: 999;
+  background: radial-gradient(120% 100% at 50% 0%, #1B2036 0%, #0E1018 55%, #080A10 100%);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.lock-mask[hidden] { display: none; }
+.lock-box {
+  width: 100%; max-width: 380px; border-radius: 22px; padding: 30px 28px 26px;
+  display: flex; flex-direction: column; gap: 15px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.55); animation: lockIn .34s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes lockIn { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
+.lock-emblem {
+  width: 54px; height: 54px; border-radius: 16px; margin: 0 auto 2px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800; color: #0E1018;
+  background: linear-gradient(145deg, var(--primary), var(--secondary));
+  box-shadow: 0 8px 26px rgba(123,211,255,.32);
+}
+.lock-h { text-align: center; font-size: 17px; font-weight: 700; color: var(--title); letter-spacing: .4px; }
+.lock-h span { color: var(--primary); }
+.lock-sub { text-align: center; font-size: 12.5px; line-height: 1.65; color: var(--caption); margin-top: -6px; }
+.lock-input {
+  width: 100%; padding: 12px 14px; border-radius: 12px; font-size: 14px; letter-spacing: 1px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: var(--title);
+  transition: border-color .16s, background .16s;
+}
+.lock-input:focus { outline: none; border-color: rgba(123,211,255,.6); background: rgba(255,255,255,.09); }
+.lock-input.shake { animation: lockShake .3s; border-color: var(--err); }
+@keyframes lockShake { 0%,100%{transform:none} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+.lock-tip { font-size: 11.5px; line-height: 1.6; color: #8D97B0; min-height: 16px; text-align: center; }
+.lock-tip.err { color: #FF8A8A; }
+.lock-btn {
+  width: 100%; padding: 12px; border-radius: 12px; border: none; cursor: pointer;
+  font-size: 14px; font-weight: 700; color: #0E1018;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  transition: opacity .16s, transform .16s;
+}
+.lock-btn:hover:not(:disabled) { opacity: .92; transform: translateY(-1px); }
+.lock-btn:disabled { opacity: .55; cursor: default; transform: none; }
+.lock-foot { text-align: center; font-size: 11px; color: #5A6480; margin-top: 2px; }
+
 </style>
 </head>
 <body>
+
+<div class="lock-mask" id="lockMask">
+  <div class="lock-box glass">
+    <div class="lock-emblem">归</div>
+    <div class="lock-h">归环攻略组 · <span>运营后台</span></div>
+    <div class="lock-sub">请输入管理口令<br><span style="opacity:.65">口令验证通过后才能进入</span></div>
+    <input class="lock-input" id="lockPwd" type="password" placeholder="管理口令"
+           autocomplete="current-password" spellcheck="false">
+    <div class="lock-tip" id="lockTip"></div>
+    <button class="lock-btn" id="btnEnter">进入后台</button>
+    <div class="lock-foot">口令在云函数侧校验，页面不保存</div>
+  </div>
+</div>
+
 <div class="wrap">
 
   <header class="glass">
@@ -1033,8 +1090,164 @@ details[open] summary { margin-bottom: 10px; }
     safeName: safeName,
     copyText: copyText,
     onConnect: function (fn) { connectHooks.push(fn); },
-    connect: connect
+    connect: connect,
+    // token 失效时由子模块调用，重新上锁要求输入口令
+    relock: function (msg) { clearToken(); showLock(msg || '登录已失效，请重新输入口令'); }
   };
+
+  /* ---------- 全页口令门禁 ---------- */
+  function writeToken(tk) {
+    try { sessionStorage.setItem(TOKEN_KEY, tk || '') } catch (e) {}
+  }
+  function clearToken() {
+    try { sessionStorage.removeItem(TOKEN_KEY) } catch (e) {}
+  }
+
+  function lockTip(msg, isErr) {
+    var el = $('lockTip');
+    if (!el) return;
+    el.className = 'lock-tip' + (isErr ? ' err' : '');
+    el.textContent = msg || '';
+    if (isErr) {
+      var inp = $('lockPwd');
+      inp.classList.remove('shake');
+      void inp.offsetWidth;
+      inp.classList.add('shake');
+    }
+  }
+
+  function showLock(msg) {
+    var m = $('lockMask');
+    if (!m) return;
+    m.hidden = false;
+    document.body.style.overflow = 'hidden';
+    lockTip(msg || '');
+    setTimeout(function () { var i = $('lockPwd'); if (i && i.offsetParent !== null) i.focus(); }, 120);
+  }
+
+  function hideLock() {
+    var m = $('lockMask');
+    if (m) m.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  // 口令校验：先确保接口可用，再换 token；成功后放行并自动连接
+  var lockFails = 0;              // 连续失败次数
+  var lockCooldownUntil = 0;      // 冷却截止时间戳
+  var lockTimer = null;
+
+  function startCooldown(sec) {
+    var btn = $('btnEnter');
+    var end = Date.now() + sec * 1000;
+    lockCooldownUntil = end;
+    if (lockTimer) { clearInterval(lockTimer); lockTimer = null; }
+    btn.disabled = true;
+
+    var tick = function () {
+      var left = Math.ceil((end - Date.now()) / 1000);
+      if (left <= 0) {
+        if (lockTimer) { clearInterval(lockTimer); lockTimer = null; }
+        btn.disabled = false;
+        btn.textContent = '进入后台';
+        lockTip('');
+        return;
+      }
+      btn.textContent = '请稍候 ' + left + ' 秒';
+    };
+    tick();
+    lockTimer = setInterval(tick, 250);
+  }
+
+  function enterBackend() {
+    var baseUrl = (($('apiUrl') || {}).value || '').trim().replace(/\/+$/, '');
+    var pwd = (($('lockPwd') || {}).value || '');
+    if (!baseUrl || !/^https?:\/\//.test(baseUrl)) {
+      lockTip('接口地址无效，请刷新页面', true);
+      return;
+    }
+    if (Date.now() < lockCooldownUntil) {
+      lockTip('输错次数过多，请稍后再试', true);
+      return;
+    }
+    if (!pwd) { lockTip('请输入管理口令', true); return; }
+
+    var btn = $('btnEnter');
+    btn.disabled = true;
+    btn.textContent = '验证中…';
+    lockTip('正在校验…');
+
+    post(baseUrl, { action: 'login', password: pwd }).then(function (r) {
+      if (!r || r.code !== 0 || !r.data || !r.data.token) {
+        throw new Error((r && r.msg) || '口令不正确');
+      }
+      lockFails = 0;
+      writeToken(r.data.token);
+      $('lockPwd').value = '';
+      hideLock();
+      toast('口令验证通过');
+
+      // 已连接就直接刷新各模块，否则先连接
+      if (state.connected && state.app) {
+        connectHooks.forEach(function (fn) { try { fn(state.app) } catch (e) { console.error(e) } });
+      } else {
+        connect();
+      }
+    }).catch(function (e) {
+      var msg = (e && e.message) || String(e);
+      if (/连不上接口|NetworkError|Failed to fetch/i.test(msg)) {
+        lockTip('连不上接口，检查网络后重试', true);
+      } else if (/口令|密码/.test(msg)) {
+        // 口令错：累计次数，连续 3 次冷却 10 秒
+        lockFails++;
+        if (lockFails >= 3) {
+          lockFails = 0;
+          lockTip('连续输错 3 次，请 10 秒后再试', true);
+          startCooldown(10);
+          return;
+        }
+        lockTip('口令不正确，还可尝试 ' + (3 - lockFails) + ' 次', true);
+      } else {
+        lockTip(msg, true);
+      }
+    }).then(function () {
+      if (lockTimer) return;      // 冷却中，按钮交给倒计时管理
+      btn.disabled = false;
+      btn.textContent = '进入后台';
+    });
+  }
+
+  if ($('btnEnter')) {
+    $('btnEnter').addEventListener('click', enterBackend);
+    $('lockPwd').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') enterBackend();
+    });
+    // 输错后清掉红框，避免一直抖
+    $('lockPwd').addEventListener('input', function () { lockTip(''); });
+  }
+
+  // 启动：有 token 先验证一次（可能口令被改过），通过则免输
+  (function bootGate() {
+    var tk = readToken();
+    if (!tk) { showLock(); return; }
+
+    var baseUrl = ($('apiUrl').value || '').trim().replace(/\/+$/, '');
+    post(baseUrl, { action: 'ping' }).then(function (r) {
+      if (!r || r.code !== 0) throw new Error('接口异常');
+      return post(baseUrl, { action: 'overview', token: tk });
+    }).then(function (r) {
+      if (r && r.code === 0) {
+        hideLock();
+        connect();
+      } else {
+        // token 已失效（口令被改过），要求重新输入
+        clearToken();
+        showLock('登录已失效，请重新输入口令');
+      }
+    }).catch(function (e) {
+      clearToken();
+      showLock((e && e.message && /连不上/.test(e.message)) ? '连不上接口，检查网络后重试' : '需要口令才能进入');
+    });
+  })();
 
   render();
 })();
