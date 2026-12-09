@@ -26,6 +26,17 @@ App({
     this.loadLocalSettings()
     // 4. 版本更新检测
     this.checkUpdate()
+    // 5. 清掉迁移前写入的旧角色缓存（含包内图片路径，已失效）
+    this.clearStaleImageCache()
+  },
+
+  // 迁移到云存储后，历史版本写进 storage 的角色缓存仍指向包内图片路径，
+  // 渲染层会去 __pageframe__ 找文件导致 404。这里一次性清掉，后续由云端数据重建。
+  clearStaleImageCache() {
+    try {
+      var keys = ['characters_' + this.globalData.gameVersion, 'pvs_' + this.globalData.gameVersion]
+      keys.forEach(function (k) { wx.removeStorageSync(k) })
+    } catch (e) {}
   },
 
   // ===== 全局异常处理 =====

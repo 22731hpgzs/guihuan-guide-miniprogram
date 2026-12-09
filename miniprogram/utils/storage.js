@@ -9,6 +9,7 @@ var KEYS = {
   FILTER_PREFIX: 'filter_',        // filter_role / filter_guide / ...
   FAVORITES: 'local_favorites',    // 本地收藏列表
   ACTIVITIES: 'activity_cache',   // 活动日历缓存（含 TTL）
+  OFFICIAL_NEWS: 'official_news_cache', // 官方动态缓存（首页公告横幅用）
   GLASS_TABBAR: 'glass_tabbar',   // 液态玻璃底栏开关（true 开 / false 关）
   GLASS_LEVEL: 'glass_level'      // 玻璃透明度档位 'high' | 'mid' | 'low'
 }
@@ -170,6 +171,54 @@ function clearActivityCache() {
   try { wx.removeStorageSync(KEYS.ACTIVITIES) } catch (e) {}
 }
 
+// ================= 3.1 官方动态缓存（首页公告横幅） =================
+// 用途：首页顶部横幅展示最新官方动态，冷启动时先用缓存秒开，再后台拉新。
+// 有效期与活动缓存一致（10 分钟），仅作为首屏兜底，不阻塞实时刷新。
+
+/**
+ * 读取官方动态缓存
+ * @returns {Object|null} { list, savedAt, fresh }
+ */
+function getOfficialNewsCache() {
+  var saved = safeGet(KEYS.OFFICIAL_NEWS)
+  if (!saved || !Array.isArray(saved.list)) return null
+  var fresh = Date.now() - (saved.savedAt || 0) < ACTIVITY_TTL
+  return {
+    list: saved.list,
+    savedAt: saved.savedAt || 0,
+    fresh: fresh
+  }
+}
+
+/**
+ * 写入官方动态缓存
+ * @param {Array} list 官方动态列表（保持云端原始结构）
+ */
+function setOfficialNewsCache(list) {
+  if (!Array.isArray(list)) return
+  // 只缓存官方同步条目，避免把人工精选资讯也塞进来（体积与语义都不合适）。
+  // 同时只保留首页横幅真正需要的字段：云端 news 文档带 summary（120 字）与
+  // officialUrl，全量缓存会逼近单 key 1MB 上限，这里做瘦身。
+  var officialOnly = list.filter(function (n) {
+    return n && n.autoSync === true
+  }).map(function (n) {
+    return {
+      _id: n._id,
+      title: n.title,
+      publishTime: n.publishTime,
+      officialSyncTime: n.officialSyncTime,
+      status: n.status,
+      autoSync: n.autoSync
+    }
+  })
+  safeSet(KEYS.OFFICIAL_NEWS, { list: officialOnly, savedAt: Date.now() })
+}
+
+/** 清空官方动态缓存 */
+function clearOfficialNewsCache() {
+  try { wx.removeStorageSync(KEYS.OFFICIAL_NEWS) } catch (e) {}
+}
+
 // ================= 4. 隐私协议授权状态 =================
 
 // 状态机：none（首次未选择）→ agreed（同意）/ rejected（拒绝，仍可浏览，仅反馈不可用）
@@ -247,6 +296,9 @@ module.exports = {
   getActivityCache: getActivityCache,
   setActivityCache: setActivityCache,
   clearActivityCache: clearActivityCache,
+  getOfficialNewsCache: getOfficialNewsCache,
+  setOfficialNewsCache: setOfficialNewsCache,
+  clearOfficialNewsCache: clearOfficialNewsCache,
   getPrivacyStatus: getPrivacyStatus,
   setPrivacyAgreed: setPrivacyAgreed,
   setPrivacyRejected: setPrivacyRejected,

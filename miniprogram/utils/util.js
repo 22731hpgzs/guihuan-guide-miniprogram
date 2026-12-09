@@ -118,15 +118,16 @@ function getThumb(item, key) {
   return item.thumb || item[key || 'cover'] || ''
 }
 
-// 详情页统一取高清图：优先 hd 字段，否则按目录约定把主包压缩图映射为分包高清图
-// （主包 /images/characters/landscape/xxx.jpg 为压缩小图，分包 /packageA/images/hd-landscape/ 为高清原图）
+// 详情页统一取高清图：优先 hd 字段，否则按路径约定把横版图换成高清目录
+// 图片已迁云存储，fileID 形如 cloud://env.bucket/images/characters/landscape/x.jpg
+// 仍保留原路径片段，所以只需把目录段换掉即可命中高清图，无需额外存 hd 字段
 function getHD(item, key) {
   if (!item) return ''
   var k = key || 'cover'
   if (item.hd) return item.hd
   var url = item[k] || ''
-  if (url && url.indexOf('/images/characters/landscape/') === 0) {
-    return url.replace('/images/characters/landscape/', '/packageA/images/hd-landscape/')
+  if (url && url.indexOf('/images/characters/landscape/') >= 0) {
+    return url.replace('/images/characters/landscape/', '/images/hd-landscape/')
   }
   return url
 }
@@ -191,7 +192,7 @@ function mergeCharData(remoteChar) {
             (MOCK.upPool || []).find(c => c._id === remoteChar._id) ||
             (MOCK.upPool || []).find(c => c.name === remoteChar.name)
   } catch (e) {}
-  if (!local) return remoteChar
+  if (!local) return normalizeCharImages(remoteChar)
   const FIELDS = ['name', 'nameEn', 'rarity', 'element', 'elementEn', 'faction',
     'position', 'role', 'weapon', 'gender', 'cover', 'portrait',
     'spiritName', 'spiritEn', 'spiritCover', 'desc', 'quote', 'skills']
@@ -204,7 +205,8 @@ function mergeCharData(remoteChar) {
   for (const k in remoteChar) {
     if (!(k in out)) out[k] = remoteChar[k]
   }
-  return out
+  // 兜底：旧数据里的包内路径统一改成云 fileID
+  return normalizeCharImages(out)
 }
 
 // 元素映射（WXSS 不支持中文 class 选择器，统一用英文小写代码）
@@ -221,6 +223,130 @@ function getElementCode(element) {
   return (ELEMENT_CODE_MAP[element] || element || '').toString().toLowerCase()
 }
 
+// ===== 图片路径归一化（迁移云存储后的兜底）=====
+// 图片已整体搬到云存储，包内不再保留副本。但历史数据/旧缓存里可能还留着
+// "/images/xxx.jpg" 这类包内绝对路径，渲染层会去 __pageframe__ 里找文件从而 404。
+// 这里统一改写成 fileID；已经是 cloud:// 的原样返回，天然幂等。
+var CLOUD_FILE_PREFIX = 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/'
+// 这两张兜底图仍保留在包内，不能改写（离线时也要能显示）
+var LOCAL_ONLY_IMAGES = { '/images/bg/empty-art.png': 1, '/images/logo/logo.png': 1 }
+
+function toCloudPath(v) {
+  if (typeof v !== 'string' || !v) return v
+  if (LOCAL_ONLY_IMAGES[v]) return v
+  if (v.indexOf('/packageA/images/') === 0) return CLOUD_FILE_PREFIX + v.slice('/packageA/'.length)
+  if (v.indexOf('/images/') === 0) return CLOUD_FILE_PREFIX + v.slice(1)
+  return v
+}
+
+var CHAR_IMG_FIELDS = ['cover', 'portrait', 'hd', 'thumb', 'spiritCover']
+
+function normalizeCharImages(obj) {
+  if (!obj || typeof obj !== 'object') return obj
+  var out = null
+  for (var i = 0; i < CHAR_IMG_FIELDS.length; i++) {
+    var k = CHAR_IMG_FIELDS[i]
+    var v = obj[k]
+    if (typeof v !== 'string' || !v) continue
+    var nv = toCloudPath(v)
+    if (nv !== v) {
+      if (!out) out = Object.assign({}, obj)
+      out[k] = nv
+    }
+  }
+  return out || obj
+}
+
+// ===== 云存储图片加载优化 =====
+// <image src="cloud://..."> 每张图都要单独向云存储换一次临时链接，首屏十几张图就是十几次请求。
+// 这里一次性批量换取（单次上限 50），并把 https 链接缓存 100 分钟：
+//   · 首屏只多一次请求，其余图片并行下载
+//   · 同一张图在角色页/详情页复用同一个 https 链接，直接命中 HTTP 缓存
+//   · 拿不到链接时保留原 fileID，<image> 依旧能正常渲染，不影响兜底
+var _cloudUrlCache = {}
+var _cloudUrlLoaded = false
+var CLOUD_URL_TTL = 100 * 60 * 1000
+var CLOUD_URL_KEY = '__cloud_url_cache'
+
+// 冷启动时先把上次缓存的链接读回来（未过期就直接用），省掉一次换链接往返
+function loadCloudUrlCache() {
+  if (_cloudUrlLoaded) return
+  _cloudUrlLoaded = true
+  try {
+    var saved = wx.getStorageSync(CLOUD_URL_KEY)
+    if (saved && typeof saved === 'object') {
+      var now = Date.now()
+      Object.keys(saved).forEach(function (id) {
+        var c = saved[id]
+        if (c && c.url && c.exp > now) _cloudUrlCache[id] = c
+      })
+    }
+  } catch (e) {}
+}
+
+function saveCloudUrlCache() {
+  try {
+    var ids = Object.keys(_cloudUrlCache)
+    if (ids.length > 200) ids = ids.slice(ids.length - 200)
+    var out = {}
+    var now = Date.now()
+    ids.forEach(function (id) {
+      var c = _cloudUrlCache[id]
+      if (c && c.exp > now) out[id] = c
+    })
+    wx.setStorageSync(CLOUD_URL_KEY, out)
+  } catch (e) {}
+}
+
+function resolveCloudUrls(fileIDs) {
+  loadCloudUrlCache()
+  var uniq = []
+  ;(fileIDs || []).forEach(function (v) {
+    if (typeof v === 'string' && v.indexOf('cloud://') === 0 && uniq.indexOf(v) < 0) uniq.push(v)
+  })
+  var map = {}
+  if (!uniq.length) return Promise.resolve(map)
+  if (typeof wx === 'undefined' || !wx.cloud) return Promise.resolve(map)
+  var now = Date.now()
+  var need = []
+  uniq.forEach(function (id) {
+    var c = _cloudUrlCache[id]
+    if (c && c.exp > now) map[id] = c.url
+    else need.push(id)
+  })
+  if (!need.length) return Promise.resolve(map)
+  var chunks = []
+  for (var i = 0; i < need.length; i += 40) chunks.push(need.slice(i, i + 40))
+  var tasks = chunks.map(function (chunk) {
+    return wx.cloud.getTempFileURL({ fileList: chunk }).then(function (res) {
+      ;(res.fileList || []).forEach(function (f) {
+        if (f.status === 0 && f.tempFileURL) {
+          map[f.fileID] = f.tempFileURL
+          _cloudUrlCache[f.fileID] = { url: f.tempFileURL, exp: Date.now() + CLOUD_URL_TTL }
+        }
+      })
+    }).catch(function () {})
+  })
+  return Promise.all(tasks).then(function () {
+    saveCloudUrlCache()
+    return map
+  })
+}
+
+// 用 resolve 结果替换对象里的图片字段；没拿到链接就原样保留
+function applyResolved(obj, fields, map) {
+  if (!obj || !map) return obj
+  var out = null
+  fields.forEach(function (k) {
+    var v = obj[k]
+    if (typeof v === 'string' && map[v]) {
+      if (!out) out = Object.assign({}, obj)
+      out[k] = map[v]
+    }
+  })
+  return out || obj
+}
+
 // 倒计时计算
 module.exports = {
   formatDate: formatDate,
@@ -235,5 +361,9 @@ module.exports = {
   navGuard: navGuard,
   getElementCode: getElementCode,
   ELEMENT_CODE_MAP: ELEMENT_CODE_MAP,
-  mergeCharData: mergeCharData
+  mergeCharData: mergeCharData,
+  toCloudPath: toCloudPath,
+  normalizeCharImages: normalizeCharImages,
+  resolveCloudUrls: resolveCloudUrls,
+  applyResolved: applyResolved
 }

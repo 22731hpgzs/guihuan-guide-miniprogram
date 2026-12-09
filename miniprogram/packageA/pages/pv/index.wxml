@@ -19,7 +19,7 @@
   <view wx:if="{{activeTab==='video' && !status}}" class="pv-list">
     <view class="pv-card glass-panel hover-lift" hover-class="hl-tap" wx:for="{{pvList}}" wx:key="_id" bindtap="playPV" data-url="{{item.url}}">
       <view class="pv-cover-wrap">
-        <image class="pv-cover" src="{{item.cover}}" mode="aspectFill" lazy-load></image>
+        <image class="pv-cover" src="{{item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="pvList[{{index}}].cover"></image>
         <view class="pv-play">▶</view>
       </view>
       <view class="pv-info">
@@ -36,7 +36,7 @@
   <!-- 壁纸网格 -->
   <view wx:if="{{activeTab==='wallpaper' && !status}}" class="wallpaper-grid">
     <view class="wallpaper-card glass-panel" hover-class="hl-tap" wx:for="{{wallpaperList}}" wx:key="_id">
-      <image class="wallpaper-img" src="{{item.cover}}" mode="aspectFill" lazy-load bindtap="previewWallpaper" data-index="{{index}}"></image>
+      <image class="wallpaper-img" src="{{item.cover}}" mode="aspectFill" lazy-load bindtap="previewWallpaper" data-index="{{index}}" binderror="onImgError" data-patch="wallpaperList[{{index}}].cover"></image>
       <view class="wallpaper-info">
         <text class="wallpaper-title ellipsis">{{item.title}}</text>
         <view class="wallpaper-actions">

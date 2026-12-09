@@ -18,15 +18,18 @@ Page({
     statusBarH: 20,
     // 任务28：主视觉区全局状态 'loading' | 'error'，空值为正常展示
     status: 'loading',
-    // 顶部活动横幅：最近一个进行中/即将开始的活动，无活动时为 null（wxml 显示占位）
+    // 顶部公告横幅：优先展示最新一条官方动态（wiki-sync 自动同步），
+    // 无官方动态时回退活动日历（进行中/即将开始），再无则显示占位
     activityBanner: null
   },
 
   onLoad() {
     this.initStatusBar()
     this._lastLoadAt = Date.now() // onShow 重校验基准（首次 onShow 紧随 onLoad，不会重复加载）
+    this._bannerLoadedOnce = false // 标记横幅是否已由 onLoad 加载过
     this.loadData()
     this.loadActivityBanner()
+    this._bannerLoadedOnce = true
   },
 
   // 图片加载失败 → 占位图（data-patch 为 setData 路径）
@@ -37,8 +40,31 @@ Page({
     if (this._imgErrSet[patch]) return
     this._imgErrSet[patch] = true
     var data = {}
-    data[patch] = '/images/bg/empty-art.png'
+    // 资讯封面加载失败：不要塞占位图（那又是一块灰），直接切成「标签色块」
+    if (patch.indexOf('hotNews') === 0) {
+      data[patch] = ''
+      data[patch.replace(/\.thumb$/, '.art')] = false
+      this.setData(data)
+      return
+    }
+    // 图片已整体迁到云存储，包内不再保留副本。若还有残留的 "/images/xxx.jpg"
+    // 走到这里（旧缓存/旧数据），先尝试改写成同路径的 fileID，真的不行才退回占位图，
+    // 避免一有 404 就整块变成灰色占位
+    var cur = this.getDataByPath(patch)
+    var cloud = cur ? util.toCloudPath(cur) : ''
+    data[patch] = (cloud && cloud !== cur) ? cloud : '/images/bg/empty-art.png'
     this.setData(data)
+  },
+
+  // 按 'upPool[0].portrait' / 'currentChar.coverThumb' 这类 patch 路径读取当前 data 值
+  getDataByPath(patch) {
+    var parts = String(patch).replace(/\[(\d+)\]/g, '.$1').split('.')
+    var cur = this.data
+    for (var i = 0; i < parts.length; i++) {
+      if (cur === null || cur === undefined) return ''
+      cur = cur[parts[i]]
+    }
+    return typeof cur === 'string' ? cur : ''
   },
 
 
@@ -53,15 +79,17 @@ Page({
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setSelected(0)
     }
-    // 回到首页时用缓存数据重算横幅倒计时（不发起云请求）
-    if (this._activityList) this.applyActivityBanner(this._activityList)
+    // 每次回到首页都静默刷新公告横幅（官方动态可能随时更新）
+    // 首次 onShow 紧随 onLoad，横幅已在 onLoad 加载过，这里跳过避免重复请求
+    if (this._bannerLoadedOnce) {
+      this.loadActivityBanner()
+    }
     // 首页是 tab 页，onLoad 整个小程序会话只执行一次：
     // 小程序切后台后从微信"最近使用"/外部重新进入时，首页会一直展示旧数据，
     // 与点进去的活动日历页（每次进入都拉最新）不一致——距上次加载超 10 分钟时静默刷新
     if (this._lastLoadAt && Date.now() - this._lastLoadAt > 10 * 60 * 1000) {
       this._lastLoadAt = Date.now()
       this.loadData(true)
-      this.loadActivityBanner()
     }
   },
 
@@ -122,19 +150,107 @@ Page({
     this.loadData()
   },
 
-  // ===== 顶部活动日历横幅 =====
-  // SWR：缓存仅用于秒开首屏，始终后台拉最新（与活动日历页同一策略，保证两端数据一致）。
-  // 原逻辑"缓存新鲜直接 return 不请求"导致首页横幅与日历页在云端更新后不一致。
-  // 失败静默降级（横幅非核心数据，不阻塞首页、不弹错误态）
+  // ===== 顶部公告横幅 =====
+  // 数据优先级：最新官方动态（wiki-sync 每 30 分钟同步）> 活动日历（进行中/即将开始）> 占位
+  // 官方动态不依赖时间区间解析，任何抓取到的动态都能上横幅，比活动日历覆盖面更广。
+  // SWR：缓存仅用于秒开首屏，始终后台拉最新；失败静默降级，不阻塞首页。
   loadActivityBanner() {
+    // 先用缓存秒开（活动缓存 + 官方动态缓存）
     const cache = storage.getActivityCache()
-    if (cache) this.applyActivityBanner(cache.list)
-    util.callCloud('feedback', { action: 'getActivities' }).then(res => {
-      if (res && res.code === 0 && Array.isArray(res.data)) {
-        storage.setActivityCache(res.data)
-        this.applyActivityBanner(res.data)
+    if (cache) this._cachedActivities = cache.list
+    const newsCache = storage.getOfficialNewsCache && storage.getOfficialNewsCache()
+    if (newsCache) this._cachedOfficialNews = newsCache.list
+
+    // 并行拉取：官方动态（只取 autoSync 条目）+ 活动列表，任一成功都能更新横幅
+    Promise.all([
+      util.callCloud('login', { action: 'getNews', autoSync: true, pageSize: 10 })
+        .then(res => (res && res.code === 0 && Array.isArray(res.data)) ? res.data : null)
+        .catch(() => null),
+      util.callCloud('feedback', { action: 'getActivities' })
+        .then(res => (res && res.code === 0 && Array.isArray(res.data)) ? res.data : null)
+        .catch(() => null)
+    ]).then(([newsList, actList]) => {
+      if (newsList) {
+        storage.setOfficialNewsCache && storage.setOfficialNewsCache(newsList)
+        this._officialNews = newsList
+      } else if (newsCache) {
+        this._officialNews = newsCache.list
       }
-    }).catch(() => {})
+      if (actList) {
+        storage.setActivityCache(actList)
+        this._activityList = actList
+      } else if (cache) {
+        this._activityList = cache.list
+      }
+      this.applyBanner()
+    })
+  },
+
+  // 决定横幅展示内容：官方动态优先，其次活动，最后占位
+  applyBanner() {
+    // 1) 最新一条官方动态（autoSync 条目，按 publishTime 倒序取第一条）
+    //    注意：publishTime 为 0/缺失时（早期抓取记录无时间）排到最后，但仍可兜底展示，
+    //    不能因为时间字段缺失就让横幅整条消失。
+    const official = (this._officialNews || [])
+      .filter(n => n && n.status === 'published' && n.autoSync === true)
+      .sort((a, b) => (b.publishTime || b.officialSyncTime || 0) - (a.publishTime || a.officialSyncTime || 0))
+
+    if (official.length) {
+      const n = official[0]
+      const name = this.formatOfficialTitle(n.title)
+      // 内容未变化时不 setData，避免每次进入首页无谓触发一次视图层 diff
+      const cur = this.data.activityBanner
+      if (cur && cur.type === 'official' && cur.name === name) {
+        const time = this.formatOfficialDate(n.publishTime || n.officialSyncTime)
+        if (cur.countdownText === time) return
+      }
+      this.setData({
+        activityBanner: {
+          type: 'official',
+          name: name,
+          statusClass: 'official',
+          statusText: '官方动态',
+          countdownText: this.formatOfficialDate(n.publishTime || n.officialSyncTime)
+        }
+      })
+      return
+    }
+
+    // 2) 回退到活动日历
+    this.applyActivityBanner(this._activityList && this._activityList.length ? this._activityList : MOCK.activities)
+  },
+
+  // 官方动态发布时间文案：'今天 14:30' / '昨天 09:15' / '08-21'
+  formatOfficialDate(ts) {
+    const t = Number(ts)
+    if (!t) return ''
+    const d = new Date(t)
+    const p = n => (n < 10 ? '0' + n : '' + n)
+    const now = new Date()
+    const isSameDay = (a, b) => a.getFullYear() === b.getFullYear()
+      && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+    const yesterday = new Date(now.getTime() - 24 * 3600 * 1000)
+    const hm = p(d.getHours()) + ':' + p(d.getMinutes())
+    if (isSameDay(d, now)) return '今天 ' + hm
+    if (isSameDay(d, yesterday)) return '昨天 ' + hm
+    return p(d.getMonth() + 1) + '-' + p(d.getDate())
+  },
+
+  // 横幅标题瘦身：wiki-sync 抓取时把正文首行整段当 title（QQ 频道首行常无换行，
+  // 微博正文也是单行），单行最多展示约 18 字，长标题会被省略号截断得毫无信息量。
+  // 处理链：去 #话题# 装饰 → 按「首个句子边界」切断 → 24 字硬截断兜底
+  formatOfficialTitle(raw) {
+    let t = String(raw || '').replace(/\s+/g, ' ').trim()
+    // 去掉 #话题# / 【】前缀装饰，避免"标题"变成一个空壳话题词
+    t = t.replace(/#[^#]{1,30}#/g, ' ').replace(/\s+/g, ' ').trim()
+    if (!t) return '官方动态'
+    // 首个句子边界（。！？；）→ 只取第一句；逗号不算边界，否则"《归环》「再日谈测试」
+    // 招募实机PV 欢迎回来，归还者"会被从第一个逗号处砍成半句，丢掉了核心信息
+    const cut = t.search(/[。！？!?；;]/)
+    if (cut > 0 && cut <= 30) t = t.slice(0, cut).trim()
+    if (!t) return '官方动态'
+    // 仍过长时按 24 字硬截断，保证与单行宽度匹配
+    return t.length > 24 ? t.slice(0, 24) + '…' : t
   },
 
   // 从活动列表中挑选横幅展示项：优先「进行中」（最早结束的），
@@ -200,7 +316,8 @@ Page({
   applyData(data) {
     // 云端集合为空（未灌数据）时 upPool 为空数组（truthy），必须用 length 判断才能回退本地 MOCK，
     // 否则主视觉区与角色头像列表全部空白（首页图片不显示的根因之一）
-    const upPool = (data.upPool && data.upPool.length) ? data.upPool : MOCK.upPool
+    const upPool = ((data.upPool && data.upPool.length) ? data.upPool : MOCK.upPool)
+      .map(function (c) { return util.normalizeCharImages(c) })
     let hotNews = (data.hotNews && data.hotNews.length) ? data.hotNews : MOCK.hotNews
     // 提取招募公告作为顶部横幅，从资讯列表中移除避免重复展示
     let recruit = null
@@ -227,15 +344,52 @@ Page({
         return !(n._id === 'n0_recruit' || n.tag === '招募公告') && n.target !== 'copy'
       })
     }
-    this.setData({
-      upPool: upPool,
-      currentUp: this.applyHeroOverride(upPool[0] || null),
-      currentUpIndex: 0,
-      heroAnim: true,
-      recruit: recruit,
-      hotNews: hotNews,
-      status: ''
+    // 资讯封面兜底：官方动态是从微博/QQ频道抓的，本身没有配图，历史上统一写
+    // empty-art.png / logo.png，渲染出来就是一排灰块。这里做两件事：
+    //   1) target=pv 的条目直接用对应 PV 的封面（真实官方物料，观感最好）
+    //   2) 仍然没有配图的条目标记 art=false，由 wxml 渲染成「标签色块」而不是破图
+    const pvCover = {}
+    ;(MOCK.pvs || []).forEach(function (p) { if (p && p._id && p.cover) pvCover[p._id] = p.cover })
+    const isArt = function (src) {
+      return !!src && String(src).indexOf('empty-art') < 0 && String(src).indexOf('/images/logo/') < 0
+    }
+    hotNews = hotNews.map(function (n) {
+      if (!n) return n
+      let cover = n.thumb || n.cover || ''
+      if (n.target === 'pv' && n.targetId && pvCover[n.targetId]) cover = pvCover[n.targetId]
+      const art = isArt(cover)
+      return Object.assign({}, n, { cover: art ? cover : '', thumb: '', art: art })
     })
+    // 图片加载优化：把所有 fileID 一次性批量换成 https 临时链接（缓存 100 分钟），
+    // 避免十几张图各自向云存储换链接；同一张图在角色页/详情页复用同一链接命中 HTTP 缓存
+    const imgIds = []
+    upPool.forEach(function (c) { imgIds.push(c.cover, c.portrait, c.spiritCover) })
+    hotNews.forEach(function (n) { imgIds.push(n.cover, n.thumb) })
+    const self = this
+    // 换链接最多等 800ms：超时就先用 fileID 渲染（<image> 自己也能加载），
+    // 不能为了优化把首屏卡在骨架屏上
+    let committed = false
+    const commit = function (map) {
+      if (committed) return
+      committed = true
+      const pool = map
+        ? upPool.map(function (c) { return util.applyResolved(c, ['cover', 'portrait', 'spiritCover'], map) })
+        : upPool
+      const news = map
+        ? hotNews.map(function (n) { return util.applyResolved(n, ['cover', 'thumb'], map) })
+        : hotNews
+      self.setData({
+        upPool: pool,
+        currentUp: self.applyHeroOverride(pool[0] || null),
+        currentUpIndex: 0,
+        heroAnim: true,
+        recruit: recruit,
+        hotNews: news,
+        status: ''
+      })
+    }
+    util.resolveCloudUrls(imgIds).then(commit)
+    setTimeout(function () { commit(null) }, 800)
   },
 
   // 切换展示角色（带重播动画，清除旧定时器防连点错乱）

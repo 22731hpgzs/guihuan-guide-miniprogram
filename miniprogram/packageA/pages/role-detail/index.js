@@ -15,10 +15,10 @@ function enrichChar(item) {
   return enrichElementCode(util.mergeCharData(item))
 }
 
-// 详情页使用分包内高清横图（主包图仅供列表小图使用）
+// 详情页取高清横图：统一交给 util.getHD 处理（图片已迁云存储，fileID 内仍保留路径片段）
 function toHd(c) {
   if (c && c.cover) {
-    c.cover = c.cover.replace('/images/characters/landscape/', '/packageA/images/hd-landscape/')
+    c.cover = util.getHD(c, 'cover')
   }
   return c
 }
@@ -135,13 +135,20 @@ Page({
   applyChar(char) {
     if (char && char.guide) char.guide = decorateGuide(char.guide)
     const enriched = toHd(enrichChar(char))
-    this.setData({
-      char: enriched,
-      status: '',
-      // 任务30：查询本地收藏状态
-      isFav: storage.isFavorite('character', enriched._id)
-    })
-    this.loadRelatedArticles(enriched)
+    // 图片加载优化：详情页大图（hd 161KB）先批量换 https 链接，命中首页已缓存的链接，
+    // 避免每次进详情都重新向云存储换链接
+    const self = this
+    util.resolveCloudUrls([enriched.cover, enriched.portrait, enriched.hd, enriched.spiritCover])
+      .then(function (map) {
+        const out = util.applyResolved(enriched, ['cover', 'portrait', 'hd', 'spiritCover'], map)
+        self.setData({
+          char: out,
+          status: '',
+          // 任务30：查询本地收藏状态
+          isFav: storage.isFavorite('character', out._id)
+        })
+        self.loadRelatedArticles(out)
+      })
   },
 
   // 任务28：网络异常重试

@@ -1,6 +1,9 @@
 // utils/mock.js - 归环官方真实数据
 // 数据来源：归环WIKI（wiki.biligame.com/guihuan）、bilibili游戏中心、官方公开PV资料
 
+// 大图已迁至云存储，包内不再保留副本；这里只存 fileID 前缀，避免重复长串
+const CDN = 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/spirits-full/'
+
 const MOCK = {
   // 首页展示角色（已公开颂灵者，游戏尚在预约阶段、无UP池概念）
   upPool: [
@@ -15,11 +18,11 @@ const MOCK = {
       position: '破防核心',
       role: '辅助输出',
       weapon: '钥匙·工具',
-      cover: '/images/characters/landscape/pata_landscape.jpg',
-      portrait: '/images/characters/portrait/pata_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/pata_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/pata_portrait.jpg',
       spiritName: '金羊毛',
       spiritEn: 'CHrysocorn',
-      spiritCover: '/packageA/images/spirits-full/金羊毛_full.jpg',
+      spiritCover: CDN + '金羊毛_full.jpg',
       desc: '金羊毛猎宝团团长，团中唯一的人类成员。穿梭于遗迹与荒原之间，追寻线索而非财宝本身。',
       quote: '我的名字是帕塔，鼎鼎大名的金羊毛猎团长就是本人啦！'
     },
@@ -34,11 +37,11 @@ const MOCK = {
       position: '爆发输出',
       role: '单体刺杀',
       weapon: '长枪',
-      cover: '/images/characters/landscape/xiuyite_landscape.jpg',
-      portrait: '/images/characters/portrait/xiuyite_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/xiuyite_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/xiuyite_portrait.jpg',
       spiritName: '翼狮',
       spiritEn: 'Gryphon',
-      spiritCover: '/images/spirits/翼狮.jpg',
+      spiritCover: '/images/bg/empty-art.png',
       desc: '青年登顶政坛的参议员，"汐月派"核心人物。手腕凌厉、风格奢飒。',
       quote: '权力的游戏，只有赢家才有资格书写规则。'
     },
@@ -53,11 +56,11 @@ const MOCK = {
       position: '侦查控场',
       role: '解谜辅助',
       weapon: '三叉戟',
-      cover: '/images/characters/landscape/ying_landscape.jpg',
-      portrait: '/images/characters/landscape/ying_landscape.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/ying_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/ying_landscape.jpg',
       spiritName: '特里忒拉',
       spiritEn: 'Tritela',
-      spiritCover: '/packageA/images/spirits-full/初_full.jpg',
+      spiritCover: CDN + '初_full.jpg',
       desc: '胆小的水系颂灵者，极强的环境探测能力与多线战术推演能力。',
       quote: '我一直在做错事，一直在给别人添麻烦……'
     }
@@ -77,11 +80,11 @@ const MOCK = {
       role: '破韧/治疗',
       weapon: '双刃',
       gender: '男',
-      cover: '/images/characters/landscape/recursor_landscape.jpg',
-      portrait: '/images/characters/portrait/recursor_m_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/recursor_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/recursor_m_portrait.jpg',
       spiritName: '初',
       spiritEn: 'ORI',
-      spiritCover: '/packageA/images/spirits-full/初_full.jpg',
+      spiritCover: CDN + '初_full.jpg',
       desc: '忘记自己姓名和过往，苏醒于废墟遗迹的归还之人。与初缔结过契约，拥有打破时间界限的能力。',
       quote: '旅程中见到的光景、遇到的人们，那些诚挚的情感和希冀……便是我一次次启程的理由。',
       // skills 已归档：原为AI生成的技能数据（含虚构数值），避免误导用户
@@ -99,11 +102,11 @@ const MOCK = {
       role: '破韧/治疗',
       weapon: '双刃',
       gender: '女',
-      cover: '/images/characters/landscape/recursor_landscape.jpg',
-      portrait: '/images/characters/portrait/recursor_f_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/recursor_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/recursor_f_portrait.jpg',
       spiritName: '初',
       spiritEn: 'ORI',
-      spiritCover: '/packageA/images/spirits-full/初_full.jpg',
+      spiritCover: CDN + '初_full.jpg',
       desc: '忘记自己姓名和过往，苏醒于废墟遗迹的归还之人。与初缔结过契约，拥有打破时间界限的能力。',
       quote: '旅程中见到的光景、遇到的人们，那些诚挚的情感和希冀……便是我一次次启程的理由。',
       // skills 已归档：原为AI生成的技能数据（含虚构数值），避免误导用户
@@ -121,11 +124,11 @@ const MOCK = {
       role: '辅助输出',
       weapon: '钥匙·工具',
       gender: '女',
-      cover: '/images/characters/landscape/pata_landscape.jpg',
-      portrait: '/images/characters/portrait/pata_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/pata_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/pata_portrait.jpg',
       spiritName: '金羊毛',
       spiritEn: 'CHrysocorn',
-      spiritCover: '/packageA/images/spirits-full/金羊毛_full.jpg',
+      spiritCover: CDN + '金羊毛_full.jpg',
       desc: '金羊毛猎宝团现任团长，团队中唯一的人类成员。常年穿梭于遗迹与荒原之间，行动目的并非攫取财宝，而是验证失落文明的坐标线索。',
       quote: '怎么，跟着本团长走你不服气？本团长可是全洛伦最专业的寻宝专家！',
       // skills 已归档：原为AI生成的技能数据（含虚构数值），避免误导用户
@@ -143,11 +146,11 @@ const MOCK = {
       role: '刺客控场',
       weapon: '双剑',
       gender: '男',
-      cover: '/images/characters/portrait/enlorre_portrait.jpg',
-      portrait: '/images/characters/portrait/enlorre_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/enlorre_portrait.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/enlorre_portrait.jpg',
       spiritName: '影犬',
       spiritEn: 'Umbra Hound',
-      spiritCover: '/packageA/images/spirits-full/影犬_full.jpg',
+      spiritCover: CDN + '影犬_full.jpg',
       desc: '摄政王独子，主动放弃继承权，以极年轻之龄就任首席监察官。行事果决、秉公执法，无个人倾向性。',
       quote: '法度之下，无有例外。',
       // skills 已归档：原为AI生成的技能数据（含虚构数值），避免误导用户
@@ -165,11 +168,11 @@ const MOCK = {
       role: '续航输出',
       weapon: '剪刀·人偶',
       gender: '女',
-      cover: '/images/characters/landscape/lulua_landscape.jpg',
-      portrait: '/images/characters/portrait/lulua_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/lulua_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/lulua_portrait.jpg',
       spiritName: '怪诞',
       spiritEn: 'WHIMGRIN',
-      spiritCover: '/images/spirits/怪诞.jpg',
+      spiritCover: '/images/bg/empty-art.png',
       desc: '游历各地的玩偶匠人，擅长以异常材料制作拟态生命体。社交主动性强，常以玩偶为媒介展开对话。',
       quote: '来看看我做的玩偶吧，它们融合了各地民间志怪传说，可是有灵魂的哦~',
       // skills 已归档：原为AI生成的技能数据（含虚构数值如180%伤害、35%减速等），避免误导用户
@@ -187,11 +190,11 @@ const MOCK = {
       role: '寒蚀压制',
       weapon: '镰刀',
       gender: '女',
-      cover: '/images/characters/landscape/qiqiu_landscape.jpg',
-      portrait: '/images/characters/landscape/qiqiu_landscape.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/qiqiu_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/qiqiu_landscape.jpg',
       spiritName: '双子真祖',
       spiritEn: 'Twin Progenitors',
-      spiritCover: '/images/spirits/双子真祖.jpg',
+      spiritCover: '/images/bg/empty-art.png',
       desc: '存活千年的吸血鬼个体，外貌呈现幼龄少女形态，在古卷记载中长期被列为异端目标。性格沉静但富有观察力。',
       quote: '……你不怕我吗？我已经活了很久很久了。',
       // skills 已归档：原为AI生成的技能数据（含虚构数值），避免误导用户
@@ -209,11 +212,11 @@ const MOCK = {
       role: '单体刺杀',
       weapon: '长枪',
       gender: '男',
-      cover: '/images/characters/landscape/xiuyite_landscape.jpg',
-      portrait: '/images/characters/portrait/xiuyite_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/xiuyite_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/xiuyite_portrait.jpg',
       spiritName: '翼狮',
       spiritEn: 'Gryphon',
-      spiritCover: '/images/spirits/翼狮.jpg',
+      spiritCover: '/images/bg/empty-art.png',
       desc: '显赫家族出身，青年登顶政坛的参议员，"汐月派"核心人物。手腕凌厉、风格奢飒。',
       quote: '权力的游戏，只有赢家才有资格书写规则。',
       // skills 已归档：原为AI生成的技能数据（含虚构数值），避免误导用户
@@ -231,11 +234,11 @@ const MOCK = {
       role: '解谜辅助',
       weapon: '三叉戟',
       gender: '女',
-      cover: '/images/characters/landscape/ying_landscape.jpg',
-      portrait: '/images/characters/landscape/ying_landscape.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/ying_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/ying_landscape.jpg',
       spiritName: '特里忒拉',
       spiritEn: 'Tritela',
-      spiritCover: '/images/spirits/特里忒拉.jpg',
+      spiritCover: '/images/bg/empty-art.png',
       desc: '隶属于水系阵营的颂灵者，性格整体比较胆小，但拥有极强的环境探测能力与多线战术推演能力。',
       quote: '我一直在做错事，一直在给别人添麻烦，所以我只能一直道歉……',
       // skills 已归档：原为AI生成的技能数据（含虚构数值），避免误导用户
@@ -253,11 +256,11 @@ const MOCK = {
       role: '领域控场',
       weapon: '法杖',
       gender: '女',
-      cover: '/images/characters/landscape/annata_landscape.jpg',
-      portrait: '/images/characters/portrait/annata_portrait.jpg',
+      cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/landscape/annata_landscape.jpg',
+      portrait: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/characters/portrait/annata_portrait.jpg',
       spiritName: '莫伊莱',
       spiritEn: 'MOIRA',
-      spiritCover: '/packageA/images/spirits-full/莫伊莱_full.jpg',
+      spiritCover: CDN + '莫伊莱_full.jpg',
       desc: '皇家学会学生、众灵院见习文书官，天才少女。契约使灵莫伊莱为理性法则的主宰、命运编织者。',
       quote: '法则是不可违背的。',
       // skills 已归档：原为AI生成的技能数据（含虚构数值），避免误导用户
@@ -267,35 +270,35 @@ const MOCK = {
 
   // 使灵图鉴
   spirits: [
-    { _id: 'ori', name: '初', nameEn: 'ORI', element: '光', character: '归还者', cover: '/images/spirits/初.jpg', portrait: '/packageA/images/spirits-full/初_full.jpg', desc: '失去大部分记忆的神秘少女使灵，与归还者之间有着奇妙的默契。拥有破韧与治疗两种流派方向。' },
-    { _id: 'chrysocorn', name: '金羊毛', nameEn: 'CHrysocorn', element: '岩', character: '帕塔', cover: '/images/spirits/金羊毛.jpg', portrait: '/packageA/images/spirits-full/金羊毛_full.jpg', desc: '上古使灵，猎宝团副团长。头顶纯金巨角，具备地形固化与重力锚定双重特性。' },
-    { _id: 'moira', name: '莫伊莱', nameEn: 'MOIRA', element: '暗', character: '安娜塔', cover: '/packageA/images/spirits-full/莫伊莱_full.jpg', portrait: '/packageA/images/spirits-full/莫伊莱_full.jpg', desc: '理性法则的主宰，命运编织者。涵盖领域、附灵、冻结三种战术定位。' },
-    { _id: 'twin', name: '双子真祖', nameEn: 'Twin Progenitors', element: '冰', character: '秋秋', cover: '/images/spirits/双子真祖.jpg', portrait: '/images/spirits/双子真祖.jpg', desc: '克莱尔德与卡塔琳娜，双生吸血鬼始祖。可同步释放双线寒蚀效果，对瘫痪敌人造成倍率压制。' },
-    { _id: 'whimgrin', name: '怪诞', nameEn: 'WHIMGRIN', element: '暗', character: '露露娅', cover: '/images/spirits/怪诞.jpg', portrait: '/images/spirits/怪诞.jpg', desc: '身着宽檐帽装束，双目常年隐于阴影之中，沉默寡言但行动与露露娅高度同步。侧重共鸣与灵力充能。' },
-    { _id: 'umbra', name: '影犬', nameEn: 'Umbra Hound', element: '暗', character: '恩洛尔', cover: '/images/spirits/影犬.jpg', portrait: '/packageA/images/spirits-full/影犬_full.jpg', desc: '王室专属使灵，具备隐匿追踪与瞬击压制能力，象征隐秘而精准的秩序执行者。' },
-    { _id: 'lion', name: '翼狮', nameEn: 'Gryphon', element: '暗', character: '修伊特', cover: '/images/spirits/翼狮.jpg', portrait: '/images/spirits/翼狮.jpg', desc: '象征野心的使灵，唯通过严苛试炼者可驭。以连击层数叠加驱动终结技。' },
-    { _id: 'tritela', name: '特里忒拉', nameEn: 'Tritela', element: '冰', character: '潆', cover: '/images/spirits/特里忒拉.jpg', portrait: '/images/spirits/特里忒拉.jpg', desc: '半透明水母形态使灵，性格沉静内敛。兼具高频冻结控场与高精度机关解谜能力。' }
+    { _id: 'ori', name: '初', nameEn: 'ORI', element: '光', character: '归还者', cover: '/images/bg/empty-art.png', portrait: CDN + '初_full.jpg', desc: '失去大部分记忆的神秘少女使灵，与归还者之间有着奇妙的默契。拥有破韧与治疗两种流派方向。' },
+    { _id: 'chrysocorn', name: '金羊毛', nameEn: 'CHrysocorn', element: '岩', character: '帕塔', cover: '/images/bg/empty-art.png', portrait: CDN + '金羊毛_full.jpg', desc: '上古使灵，猎宝团副团长。头顶纯金巨角，具备地形固化与重力锚定双重特性。' },
+    { _id: 'moira', name: '莫伊莱', nameEn: 'MOIRA', element: '暗', character: '安娜塔', cover: CDN + '莫伊莱_full.jpg', portrait: CDN + '莫伊莱_full.jpg', desc: '理性法则的主宰，命运编织者。涵盖领域、附灵、冻结三种战术定位。' },
+    { _id: 'twin', name: '双子真祖', nameEn: 'Twin Progenitors', element: '冰', character: '秋秋', cover: '/images/bg/empty-art.png', portrait: '/images/bg/empty-art.png', desc: '克莱尔德与卡塔琳娜，双生吸血鬼始祖。可同步释放双线寒蚀效果，对瘫痪敌人造成倍率压制。' },
+    { _id: 'whimgrin', name: '怪诞', nameEn: 'WHIMGRIN', element: '暗', character: '露露娅', cover: '/images/bg/empty-art.png', portrait: '/images/bg/empty-art.png', desc: '身着宽檐帽装束，双目常年隐于阴影之中，沉默寡言但行动与露露娅高度同步。侧重共鸣与灵力充能。' },
+    { _id: 'umbra', name: '影犬', nameEn: 'Umbra Hound', element: '暗', character: '恩洛尔', cover: '/images/bg/empty-art.png', portrait: CDN + '影犬_full.jpg', desc: '王室专属使灵，具备隐匿追踪与瞬击压制能力，象征隐秘而精准的秩序执行者。' },
+    { _id: 'lion', name: '翼狮', nameEn: 'Gryphon', element: '暗', character: '修伊特', cover: '/images/bg/empty-art.png', portrait: '/images/bg/empty-art.png', desc: '象征野心的使灵，唯通过严苛试炼者可驭。以连击层数叠加驱动终结技。' },
+    { _id: 'tritela', name: '特里忒拉', nameEn: 'Tritela', element: '冰', character: '潆', cover: '/images/bg/empty-art.png', portrait: '/images/bg/empty-art.png', desc: '半透明水母形态使灵，性格沉静内敛。兼具高频冻结控场与高精度机关解谜能力。' }
   ],
 
   // Banner轮播
   banners: [
     {
       _id: 'b1',
-      image: '/images/characters/landscape/pata_landscape.jpg',
+      image: '/images/bg/empty-art.png',
       title: '帕塔角色PV：金色梦乡',
       subtitle: '金羊毛猎宝团团长登场',
       link: '/packageA/pages/role-detail/index?id=pata'
     },
     {
       _id: 'b2',
-      image: '/images/characters/portrait/enlorre_portrait.jpg',
+      image: '/images/bg/empty-art.png',
       title: '恩洛尔：法度之下',
       subtitle: '洛伦首席监察官',
       link: '/packageA/pages/role-detail/index?id=enlorre'
     },
     {
       _id: 'b3',
-      image: '/images/characters/landscape/ying_landscape.jpg',
+      image: '/images/bg/empty-art.png',
       title: '潆 & 特里忒拉',
       subtitle: '颂灵映像07期',
       link: '/packageA/pages/role-detail/index?id=ying'
@@ -309,26 +312,26 @@ const MOCK = {
 
   // PV列表（官方已公开视频，来源：归环官方B站）
   pvs: [
-    { _id: 'v1', title: '《归环》先导预告', subtitle: '这里既是终点，也是起点', type: '概念PV', publishTime: new Date('2025-06-08').getTime(), cover: '/images/pv/pv_01.jpg', url: 'https://b23.tv/4DgIzNq' },
-    { _id: 'v2', title: '《归环》首曝PV&实机演示', subtitle: '不论多少次，我都会陪你改写世界', type: '实机演示', publishTime: new Date('2025-06-08').getTime(), cover: '/images/pv/pv_02.jpg', url: 'https://b23.tv/MonRvGL' },
-    { _id: 'v3', title: '《归环》BW2025回顾', subtitle: '愿时间循环，回到和你相见的第一天', type: '活动回顾', publishTime: new Date('2025-07-12').getTime(), cover: '/images/pv/pv_03.jpg', url: 'https://b23.tv/gDgOKc2' },
-    { _id: 'v4', title: '《归环》「一周目测试」招募实机PV', subtitle: '', type: '实机演示', publishTime: new Date('2026-03-30').getTime(), cover: '/images/pv/pv_04.jpg', url: 'https://b23.tv/OSql2Km' },
-    { _id: 'v5', title: '《归环》概念片预告', subtitle: '', type: '概念PV', publishTime: new Date('2025-08-15').getTime(), cover: '/images/pv/pv_05.jpg', url: 'https://b23.tv/FBu5Hzo' },
-    { _id: 'v6', title: '《归环》概念片：回响', subtitle: '', type: '概念PV', publishTime: new Date('2025-09-20').getTime(), cover: '/images/pv/pv_06.jpg', url: 'https://b23.tv/cwDDkfK' },
-    { _id: 'v7', title: '《归环》过场动画：书海游梦', subtitle: '', type: '动画短片', publishTime: new Date('2026-04-10').getTime(), cover: '/images/pv/pv_07.jpg', url: 'https://b23.tv/chmRmSq' },
-    { _id: 'v8', title: '《归环》帕塔角色PV：金色梦乡', subtitle: '', type: '角色PV', publishTime: new Date('2026-07-08').getTime(), cover: '/images/pv/pv_08.jpg', url: 'https://b23.tv/SvrI4qM' }
+    { _id: 'v1', title: '《归环》先导预告', subtitle: '这里既是终点，也是起点', type: '概念PV', publishTime: new Date('2025-06-08').getTime(), cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_01.jpg', url: 'https://b23.tv/4DgIzNq' },
+    { _id: 'v2', title: '《归环》首曝PV&实机演示', subtitle: '不论多少次，我都会陪你改写世界', type: '实机演示', publishTime: new Date('2025-06-08').getTime(), cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_02.jpg', url: 'https://b23.tv/MonRvGL' },
+    { _id: 'v3', title: '《归环》BW2025回顾', subtitle: '愿时间循环，回到和你相见的第一天', type: '活动回顾', publishTime: new Date('2025-07-12').getTime(), cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_03.jpg', url: 'https://b23.tv/gDgOKc2' },
+    { _id: 'v4', title: '《归环》「一周目测试」招募实机PV', subtitle: '', type: '实机演示', publishTime: new Date('2026-03-30').getTime(), cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_04.jpg', url: 'https://b23.tv/OSql2Km' },
+    { _id: 'v5', title: '《归环》概念片预告', subtitle: '', type: '概念PV', publishTime: new Date('2025-08-15').getTime(), cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_05.jpg', url: 'https://b23.tv/FBu5Hzo' },
+    { _id: 'v6', title: '《归环》概念片：回响', subtitle: '', type: '概念PV', publishTime: new Date('2025-09-20').getTime(), cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_06.jpg', url: 'https://b23.tv/cwDDkfK' },
+    { _id: 'v7', title: '《归环》过场动画：书海游梦', subtitle: '', type: '动画短片', publishTime: new Date('2026-04-10').getTime(), cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_07.jpg', url: 'https://b23.tv/chmRmSq' },
+    { _id: 'v8', title: '《归环》帕塔角色PV：金色梦乡', subtitle: '', type: '角色PV', publishTime: new Date('2026-07-08').getTime(), cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_08.jpg', url: 'https://b23.tv/SvrI4qM' }
   ],
 
   // 官方壁纸（来源：归环官方公开物料）
   wallpapers: [
-    { _id: 'w1', title: '《归环》先导预告', source: '归环官方', cover: '/images/pv/pv_01.jpg' },
-    { _id: 'w2', title: '《归环》首曝PV&实机演示', source: '归环官方', cover: '/images/pv/pv_02.jpg' },
-    { _id: 'w3', title: '《归环》BW2025回顾', source: '归环官方', cover: '/images/pv/pv_03.jpg' },
-    { _id: 'w4', title: '《归环》「一周目测试」招募实机PV', source: '归环官方', cover: '/images/pv/pv_04.jpg' },
-    { _id: 'w5', title: '《归环》概念片预告', source: '归环官方', cover: '/images/pv/pv_05.jpg' },
-    { _id: 'w6', title: '《归环》概念片：回响', source: '归环官方', cover: '/images/pv/pv_06.jpg' },
-    { _id: 'w7', title: '《归环》过场动画：书海游梦', source: '归环官方', cover: '/images/pv/pv_07.jpg' },
-    { _id: 'w8', title: '《归环》帕塔角色PV：金色梦乡', source: '归环官方', cover: '/images/pv/pv_08.jpg' }
+    { _id: 'w1', title: '《归环》先导预告', source: '归环官方', cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_01.jpg' },
+    { _id: 'w2', title: '《归环》首曝PV&实机演示', source: '归环官方', cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_02.jpg' },
+    { _id: 'w3', title: '《归环》BW2025回顾', source: '归环官方', cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_03.jpg' },
+    { _id: 'w4', title: '《归环》「一周目测试」招募实机PV', source: '归环官方', cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_04.jpg' },
+    { _id: 'w5', title: '《归环》概念片预告', source: '归环官方', cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_05.jpg' },
+    { _id: 'w6', title: '《归环》概念片：回响', source: '归环官方', cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_06.jpg' },
+    { _id: 'w7', title: '《归环》过场动画：书海游梦', source: '归环官方', cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_07.jpg' },
+    { _id: 'w8', title: '《归环》帕塔角色PV：金色梦乡', source: '归环官方', cover: 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/images/pv/pv_08.jpg' }
   ],
 
   // Wiki分类
@@ -371,10 +374,10 @@ const MOCK = {
       tag: '官方PV',
       source: '归环官方',
       date: '2026.07.08',
-      cover: '/images/characters/landscape/pata_landscape.jpg',
+      cover: '/images/bg/empty-art.png',
       summary: '金羊毛猎宝团团长帕塔的角色展示PV上线，遗迹探索与使灵契约的实机演出。',
       target: 'pv',
-      targetId: 'v2'
+      targetId: 'v8'
     },
     {
       _id: 'n2',
@@ -382,7 +385,7 @@ const MOCK = {
       tag: '官方公告',
       source: '归环官方',
       date: '2026.07.08',
-      cover: '/images/characters/portrait/recursor_m_portrait.jpg',
+      cover: '/images/bg/empty-art.png',
       summary: 'PC / Android / iOS 全平台预约进行中，更多情报即将陆续公开。',
       target: 'toast',
       targetId: ''
@@ -393,7 +396,7 @@ const MOCK = {
       tag: '测试回顾',
       source: '归环官方',
       date: '2026.05.01',
-      cover: '/images/characters/portrait/enlorre_portrait.jpg',
+      cover: '/images/bg/empty-art.png',
       summary: '42天时间循环体验圆满收官，感谢每一位颂灵者的参与与反馈。',
       target: 'toast',
       targetId: ''
@@ -404,7 +407,7 @@ const MOCK = {
       tag: '概念PV',
       source: '归环官方',
       date: '2025.06.08',
-      cover: '/images/characters/portrait/recursor_f_portrait.jpg',
+      cover: '/images/bg/empty-art.png',
       summary: '首曝概念预告，时间循环、命运骰子与亚达尔大陆的冒险由此展开。',
       target: 'pv',
       targetId: 'v1'

@@ -109,8 +109,12 @@ exports.main = async (event, context) => {
 
     // 获取资讯列表（任务29：资讯数据已迁移至 news 集合）
     if (event.action === 'getNews') {
+      // 支持按来源过滤：event.autoSync 为 true 时只返回官方同步条目（首页公告横幅用），
+      // 避免人工作品按 sort 优先占满 limit 导致官方动态取不到
+      const where = { status: 'published' }
+      if (event.autoSync === true) where.autoSync = true
       const res = await db.collection('news')
-        .where({ status: 'published' })
+        .where(where)
         .orderBy('sort', 'asc')
         .orderBy('publishTime', 'desc')
         .limit(event.pageSize || 20)
@@ -228,13 +232,28 @@ exports.main = async (event, context) => {
     }
 
     // 获取PV列表
+    // 注意：pvs 是新建集合，status + publishTime 的复合索引可能还没建，
+    // orderBy 会直接抛错导致整个云函数失败（客户端只能回退 mock 占位封面）。
+    // 这里降级为「先取全量、内存里过滤排序」，保证任何时候都能返回真实数据。
     if (event.action === 'getPVs') {
-      const res = await db.collection('pvs')
-        .where({ status: 'published' })
-        .orderBy('publishTime', 'desc')
-        .limit(50)
-        .get()
-      return { code: 0, data: res.data }
+      let list = []
+      try {
+        const res = await db.collection('pvs')
+          .where({ status: 'published' })
+          .orderBy('publishTime', 'desc')
+          .limit(50)
+          .get()
+        list = res.data || []
+      } catch (e) {
+        try {
+          const res2 = await db.collection('pvs').limit(100).get()
+          list = (res2.data || []).filter(function (d) { return d.status === 'published' })
+        } catch (e2) {
+          list = []
+        }
+      }
+      list.sort(function (a, b) { return (b.publishTime || 0) - (a.publishTime || 0) })
+      return { code: 0, data: list }
     }
 
     // 获取地图区域列表

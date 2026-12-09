@@ -12,7 +12,7 @@
     </view>
   </view>
 
-  <!-- 活动日历横幅（置顶常驻：有活动时自动展示最近活动+倒计时，无活动时显示占位；点击进活动日历页） -->
+  <!-- 顶部公告横幅：优先展示最新官方动态，无官方动态时回退活动日历；点击进入活动日历页 -->
   <view class="activity-banner glass-panel fade-up" style="animation-delay:80ms" bindtap="goCalendar" hover-class="press-scale" hover-stay-time="80">
     <view class="activity-accent"></view>
     <view class="activity-body" wx:if="{{activityBanner}}">
@@ -162,7 +162,10 @@
       <text class="panel-version">来源 · 归环官方</text>
     </view>
     <view class="news-item" hover-class="press-scale" wx:for="{{hotNews}}" wx:key="_id" bindtap="goHotNews" data-item="{{item}}">
-      <image class="news-cover" src="{{item.thumb || item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="hotNews[{{index}}].thumb"></image>
+      <image wx:if="{{item.art}}" class="news-cover" src="{{item.thumb || item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="hotNews[{{index}}].thumb"></image>
+      <view wx:else class="news-cover news-cover-ph">
+        <text class="news-ph-tag">{{item.tag}}</text>
+      </view>
       <view class="news-info">
         <view class="news-title-row">
           <text class="news-tag">{{item.tag}}</text>

@@ -29,8 +29,22 @@ Page({
     if (this._imgErrSet[patch]) return
     this._imgErrSet[patch] = true
     var data = {}
-    data[patch] = '/images/bg/empty-art.png'
+    // 残留的包内路径先改写成同路径 fileID，实在不行才退回占位图
+    var cur = this.getDataByPath(patch)
+    var cloud = cur ? util.toCloudPath(cur) : ''
+    data[patch] = (cloud && cloud !== cur) ? cloud : '/images/bg/empty-art.png'
     this.setData(data)
+  },
+
+  // 按 'filteredList[0].portrait' / 'currentChar.coverThumb' 读取 data 当前值
+  getDataByPath(patch) {
+    var parts = String(patch).replace(/\[(\d+)\]/g, '.$1').split('.')
+    var cur = this.data
+    for (var i = 0; i < parts.length; i++) {
+      if (cur === null || cur === undefined) return ''
+      cur = cur[parts[i]]
+    }
+    return typeof cur === 'string' ? cur : ''
   },
 
   data: {
@@ -129,8 +143,17 @@ Page({
 
   applyList(list) {
     const enriched = list.map(enrichChar)
-    this.setData({ list: enriched })
-    this.applyFilter()
+    // 图片加载优化：批量把 fileID 换成 https（与首页共用同一份链接缓存，命中 HTTP 缓存）
+    const ids = []
+    enriched.forEach(function (c) { ids.push(c.cover, c.portrait, c.coverThumb, c.spiritCover) })
+    const self = this
+    util.resolveCloudUrls(ids).then(function (map) {
+      const out = enriched.map(function (c) {
+        return util.applyResolved(c, ['cover', 'portrait', 'coverThumb', 'spiritCover'], map)
+      })
+      self.setData({ list: out })
+      self.applyFilter()
+    })
   },
 
   setFilter(e) {
