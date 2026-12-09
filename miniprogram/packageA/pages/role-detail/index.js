@@ -165,7 +165,8 @@ Page({
     const related = MOCK.articles.filter(a =>
       a.category === 'character' || a.title.indexOf(char.name) >= 0
     ).slice(0, 3)
-    this.setData({ relatedArticles: related })
+    // 历史文章封面可能是包内路径（文件已迁云存储），统一改写成 fileID 避免 404
+    this.setData({ relatedArticles: related.map(a => util.normalizeCharImages(a)) })
   },
 
   // 任务30：收藏/取消收藏角色（本地 storage 增删，云端可用时同步 favorite 云函数）

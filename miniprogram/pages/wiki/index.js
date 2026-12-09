@@ -81,7 +81,9 @@ Page({
   },
 
   applySpirits: function (list) {
-    var spirits = list || []
+    // 历史数据里的封面可能是包内路径（文件已迁云存储），统一改写成 fileID 再渲染，
+    // 否则渲染层会去 __pageframe__ 找文件导致 404
+    var spirits = (list || []).map(function (s) { return util.normalizeCharImages(s) })
     this.setData({
       spirits: spirits,
       spiritStatus: spirits.length === 0 ? 'empty' : ''
@@ -132,7 +134,7 @@ Page({
         }
       })
     }
-    this.setData({ searchResults: results })
+    this.setData({ searchResults: results.map(function (r) { return util.normalizeCharImages(r) }) })
   },
 
   searchWord: function (e) {

@@ -33,6 +33,10 @@ Page({
   // 任务30：查询本地收藏记录
   loadFavorites() {
     const favorites = storage.getFavorites().slice().reverse() // 最近收藏在前
+    // 早期收藏记录里存的是包内图片路径（文件已迁云存储），统一改写成 fileID 避免 404
+    favorites.forEach(function (f) {
+      if (f && f.cover) f.cover = util.toCloudPath(f.cover)
+    })
     this.setData({
       favorites: favorites,
       favCount: favorites.length

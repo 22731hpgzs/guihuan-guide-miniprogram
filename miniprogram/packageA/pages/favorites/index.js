@@ -55,6 +55,8 @@ Page({
     list.forEach(function (f) {
       f.key = f.contentType + '_' + f.contentId
       if (!f.cover) f.cover = DEFAULT_COVER
+      // 早期收藏记录里存的是包内图片路径（文件已迁云存储），统一改写成 fileID 避免 404
+      f.cover = util.toCloudPath(f.cover)
       // 格式化收藏时间
       if (f.time) {
         var dt = new Date(f.time)

@@ -355,10 +355,14 @@ Page({
     }
     hotNews = hotNews.map(function (n) {
       if (!n) return n
-      let cover = n.thumb || n.cover || ''
-      if (n.target === 'pv' && n.targetId && pvCover[n.targetId]) cover = pvCover[n.targetId]
+      // 云端 news 集合里的历史封面仍是包内路径（如 /images/characters/portrait/xxx.jpg），
+      // 包内文件已全部迁到云存储并删除，直接渲染会让渲染层去 __pageframe__ 找文件 → 404。
+      // 这里先统一改写成同路径 fileID，图片依旧能正常显示
+      const q = util.normalizeCharImages(n)
+      let cover = q.thumb || q.cover || ''
+      if (q.target === 'pv' && q.targetId && pvCover[q.targetId]) cover = pvCover[q.targetId]
       const art = isArt(cover)
-      return Object.assign({}, n, { cover: art ? cover : '', thumb: '', art: art })
+      return Object.assign({}, q, { cover: art ? cover : '', thumb: '', art: art })
     })
     // 图片加载优化：把所有 fileID 一次性批量换成 https 临时链接（缓存 100 分钟），
     // 避免十几张图各自向云存储换链接；同一张图在角色页/详情页复用同一链接命中 HTTP 缓存

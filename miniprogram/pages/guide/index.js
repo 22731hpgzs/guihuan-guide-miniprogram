@@ -145,7 +145,7 @@ Page({
           isSpoiler: false
         })
       }
-      return item
+      return util.normalizeCharImages(item)
     })
     // 任务28：无数据 → 统一空状态（含引导文案与按钮）
     this.setData({
