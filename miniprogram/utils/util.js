@@ -268,6 +268,14 @@ var _cloudUrlLoaded = false
 var CLOUD_URL_TTL = 100 * 60 * 1000
 var CLOUD_URL_KEY = '__cloud_url_cache'
 
+// 【重要】是否把 fileID 预先换成 https 临时链接再渲染。
+// 关掉的原因：临时链接带签名，有效期约 2 小时且无法续期。页面停留超过有效期后，
+// data 里缓存的链接全部 403（控制台刷屏 Failed to load image ... tcb.qcloud.la），
+// 图片整片变占位。而 <image src="cloud://..."> 由基础库在每次加载时自行换链接，
+// 永远是新的，反而更稳。所以渲染统一走 fileID，只有 previewImage / 保存相册
+// 这类必须要 https 的场景才临时换取（见 pv 页的 resolveUrls）。
+var ENABLE_TEMP_URL = false
+
 // 冷启动时先把上次缓存的链接读回来（未过期就直接用），省掉一次换链接往返
 function loadCloudUrlCache() {
   if (_cloudUrlLoaded) return
@@ -299,6 +307,8 @@ function saveCloudUrlCache() {
 }
 
 function resolveCloudUrls(fileIDs) {
+  // 见 ENABLE_TEMP_URL 注释：渲染一律用 fileID，返回空映射即表示「不替换」
+  if (!ENABLE_TEMP_URL) return Promise.resolve({})
   loadCloudUrlCache()
   var uniq = []
   ;(fileIDs || []).forEach(function (v) {

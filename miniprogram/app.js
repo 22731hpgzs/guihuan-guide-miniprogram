@@ -36,6 +36,9 @@ App({
     try {
       var keys = ['characters_' + this.globalData.gameVersion, 'pvs_' + this.globalData.gameVersion]
       keys.forEach(function (k) { wx.removeStorageSync(k) })
+      // 早期版本把换好的 https 临时链接写进 storage 缓存，链接过期后会整片 403，
+      // 现已改为直接渲染 fileID，这份缓存不再需要，顺手清掉
+      wx.removeStorageSync('__cloud_url_cache')
     } catch (e) {}
   },
 
