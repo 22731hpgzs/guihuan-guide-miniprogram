@@ -1,0 +1,100 @@
+/* 数据体检面板样式（配合 image-admin.html 的主题变量） */
+
+/* main 默认是「1fr 340px」两列（给图片页的右栏用），体检页只有一栏，改成整宽 */
+#pane-audit:not([hidden]) { display: block; }
+
+.audit-panel { display: flex; flex-direction: column; gap: 16px; }
+
+.audit-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.audit-hint { font-size: 12px; color: var(--caption); line-height: 1.6; }
+
+/* 汇总卡片 */
+.au-stat-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.au-stat {
+  flex: 1 1 130px; min-width: 130px; padding: 14px 16px; border-radius: 14px;
+  background: rgba(255,255,255,.04); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.au-stat b { font-size: 22px; font-weight: 700; color: var(--title); line-height: 1.1; }
+.au-stat span { font-size: 11.5px; color: var(--caption); }
+.au-stat.err b { color: var(--err); }
+.au-stat.warn b { color: var(--warn); }
+.au-stat.ok b { color: var(--ok); }
+
+.au-chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.au-chip {
+  font-size: 11.5px; padding: 5px 10px; border-radius: 999px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--line); color: var(--caption);
+}
+.au-chip i { font-style: normal; color: var(--text); font-weight: 600; }
+.au-chip.bad { border-color: rgba(251,191,36,.35); background: rgba(251,191,36,.08); color: #E8C77A; }
+
+/* 筛选 */
+.au-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.au-tab {
+  font-size: 12.5px; padding: 7px 13px; border-radius: 10px; cursor: pointer;
+  background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--caption);
+  transition: all .15s ease;
+}
+.au-tab i {
+  font-style: normal; margin-left: 6px; font-size: 11px;
+  padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.08);
+}
+.au-tab:hover { color: var(--text); border-color: rgba(123,211,255,.35); }
+.au-tab.active { color: var(--title); border-color: rgba(123,211,255,.55); background: rgba(123,211,255,.12); }
+.au-tab.active i { background: rgba(123,211,255,.22); color: var(--title); }
+
+/* 表格 */
+.au-table-wrap {
+  max-height: 62vh; overflow: auto; border-radius: 14px;
+  border: 1px solid var(--line); background: rgba(0,0,0,.16);
+}
+.au-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.au-table thead th {
+  position: sticky; top: 0; z-index: 2; text-align: left; font-weight: 600;
+  padding: 11px 12px; color: var(--caption); font-size: 11.5px; letter-spacing: .02em;
+  background: #191C2B; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.au-table tbody td {
+  padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.05);
+  color: var(--text); vertical-align: middle;
+}
+.au-table tbody tr:hover { background: rgba(255,255,255,.035); }
+.au-table tbody tr:last-child td { border-bottom: none; }
+
+.au-col { color: var(--caption); font-size: 11.5px; white-space: nowrap; }
+.au-name { color: var(--title); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-field { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #9DB4D6; }
+.au-val {
+  font-family: ui-monospace, Consolas, monospace; font-size: 11px;
+  color: var(--caption); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.au-dim { color: #5A6478; font-style: italic; }
+.au-miss { color: var(--err); font-size: 10.5px; font-weight: 600; margin-right: 4px; }
+.au-op { text-align: right; white-space: nowrap; }
+.au-manual { font-size: 11px; color: #5A6478; }
+
+/* 类型徽标 */
+.au-badge {
+  display: inline-block; font-size: 10.5px; font-weight: 600; padding: 3px 8px;
+  border-radius: 999px; white-space: nowrap;
+}
+.au-badge.empty { color: #FF9B9B; background: rgba(255,107,107,.14); border: 1px solid rgba(255,107,107,.3); }
+.au-badge.local { color: #E8C77A; background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.3); }
+.au-badge.placeholder { color: #C4B5FD; background: rgba(167,139,255,.13); border: 1px solid rgba(167,139,255,.3); }
+.au-badge.cloud { color: #8EE7B0; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.28); }
+
+/* 行内按钮 */
+.au-btn {
+  font-size: 11.5px; padding: 5px 11px; border-radius: 8px; cursor: pointer;
+  background: rgba(123,211,255,.12); border: 1px solid rgba(123,211,255,.4); color: #BFE9FF;
+  transition: all .15s ease;
+}
+.au-btn:hover { background: rgba(123,211,255,.22); color: var(--title); }
+.au-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* 空状态 */
+.au-empty {
+  padding: 46px 20px; text-align: center; color: var(--caption); font-size: 13px;
+  border: 1px dashed var(--line); border-radius: 14px; background: rgba(255,255,255,.02);
+}

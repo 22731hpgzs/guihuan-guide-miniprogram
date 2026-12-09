@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>归环攻略组 · 运营后台</title>
 <link rel="stylesheet" href="char-editor.css">
+<link rel="stylesheet" href="audit.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -243,6 +244,7 @@ details[open] summary { margin-bottom: 10px; }
   <nav class="tabs glass">
     <button class="tab active" data-tab="images">图片上传<span class="tab-badge">按命名规则自动落库</span></button>
     <button class="tab" data-tab="chars">角色词条<span class="tab-badge">同小程序内编辑能力</span></button>
+    <button class="tab" data-tab="audit">数据体检<span class="tab-badge">查坏图 / 一键修</span></button>
   </nav>
 
   <main id="pane-images">
@@ -394,6 +396,45 @@ details[open] summary { margin-bottom: 10px; }
       </div>
       <div class="editor-empty" id="charEditorEmpty" hidden>从左侧选择一个角色开始编辑，或点「＋ 新建」</div>
       <div id="charForm" hidden></div>
+    </section>
+  </main>
+
+  <main id="pane-audit" hidden>
+    <section class="glass panel audit-panel">
+      <div class="panel-title">数据体检</div>
+
+      <div class="audit-bar">
+        <button class="btn-primary" id="auScan">开始扫描</button>
+        <button class="btn-ghost" id="auVerify" disabled>校验图片是否存在</button>
+        <button class="btn-ghost" id="auFixAll" disabled>一键修复</button>
+        <span class="audit-hint">扫描 characters / news / pvs 等集合的图片字段，找出空封面、包内路径、占位图</span>
+      </div>
+
+      <div id="auStats" hidden></div>
+      <div class="au-filters" id="auFilters" hidden></div>
+
+      <div class="au-table-wrap" id="auTableWrap" hidden>
+        <table class="au-table">
+          <thead>
+            <tr>
+              <th style="width:86px">问题</th>
+              <th style="width:100px">集合</th>
+              <th style="width:150px">条目</th>
+              <th style="width:130px">字段</th>
+              <th>当前值</th>
+              <th style="width:70px"></th>
+            </tr>
+          </thead>
+          <tbody id="auBody"></tbody>
+        </table>
+      </div>
+
+      <div class="au-empty" id="auEmpty">点「开始扫描」检查全库图片字段</div>
+
+      <div class="hint">
+        「修复」只处理<b>顶层字段</b>的包内路径（<code>/images/xxx</code> → <code>cloud://…/images/xxx</code>）。
+        嵌套字段（如 <code>guide.xxx</code>、<code>images[0]</code>）标为「手动」，请到角色词条页改。
+      </div>
     </section>
   </main>
 </div>
@@ -1011,7 +1052,9 @@ details[open] summary { margin-bottom: 10px; }
     });
     $('pane-images').hidden = name !== 'images';
     $('pane-chars').hidden = name !== 'chars';
+    $('pane-audit').hidden = name !== 'audit';
     if (name === 'chars' && window.CharEditor) window.CharEditor.onShow();
+    if (name === 'audit' && window.AuditPanel) window.AuditPanel.onShow();
     if (name === 'images') refreshBindList();
   }
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -1033,5 +1076,6 @@ details[open] summary { margin-bottom: 10px; }
   render();
 })();
 </script>
+<script src="audit-panel.js"></script>
 </body>
 </html>

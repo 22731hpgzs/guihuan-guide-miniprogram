@@ -37,6 +37,49 @@ const STR_FIELDS = {
 }
 const ARR_FIELDS = ['positions', 'images']
 
+// 云存储前缀：与 miniprogram/utils/util.js 的 CLOUD_FILE_PREFIX 保持一致
+const CLOUD_PREFIX = 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/'
+
+// 数据体检覆盖的集合（不存在的集合会被跳过，不报错）
+const AUDIT_COLLECTIONS = ['characters', 'news', 'pvs', 'wallpapers', 'spirits']
+// 每个集合「必须有图」的字段，缺了就记为空
+const REQUIRED_IMG = {
+  characters: ['cover', 'portrait'],
+  news: ['cover'],
+  pvs: ['cover']
+}
+// 占位图特征：这些文件是兜底图，不该出现在正式数据里
+const PLACEHOLDER_RE = /(empty-art|empty|placeholder|default|noimg|logo)\.(png|jpe?g|webp)$/i
+
+function isImgValue(v) {
+  return typeof v === 'string' && (/^\/images\//.test(v) || /^cloud:\/\//.test(v))
+}
+
+// 递归收集文档里的图片字段（最多两层嵌套，够覆盖 guide / images 这类结构）
+function walkImages(obj, prefix, out, depth) {
+  if (!obj || typeof obj !== 'object' || depth > 2) return
+  Object.keys(obj).forEach(function (k) {
+    if (k === '_id') return
+    var v = obj[k]
+    var f = prefix ? prefix + '.' + k : k
+    if (typeof v === 'string') {
+      if (isImgValue(v)) out.push({ field: f, value: v })
+    } else if (Array.isArray(v)) {
+      v.forEach(function (it, i) {
+        if (isImgValue(it)) out.push({ field: f + '[' + i + ']', value: it })
+      })
+    } else if (v && typeof v === 'object') {
+      walkImages(v, f, out, depth + 1)
+    }
+  })
+}
+
+function classifyImg(v) {
+  if (/^\/images\//.test(v)) return 'local'
+  if (/^cloud:\/\//.test(v)) return PLACEHOLDER_RE.test(v) ? 'placeholder' : 'cloud'
+  return 'unknown'
+}
+
 function sign(pwd) {
   return crypto.createHash('sha256').update(String(pwd) + '|' + TOKEN_SALT).digest('hex')
 }
@@ -230,6 +273,121 @@ exports.main = async (event) => {
       })
       if (res.err) return { code: 500, msg: '删除失败：' + res.err.message }
       return { code: 0, msg: '已删除', removed: res.removed || 0 }
+    }
+
+    // ---------- 数据体检：扫描图片字段 ----------
+    if (action === 'audit') {
+      const cols = await Promise.all(AUDIT_COLLECTIONS.map(function (name) {
+        return db.collection(name).limit(200).get()
+          .then(function (r) { return { name: name, docs: r.data || [], ok: true } })
+          .catch(function (e) { return { name: name, docs: [], ok: false, err: (e && e.message) || '' } })
+      }))
+
+      const issues = []
+      const summary = {
+        docs: 0, collections: 0, local: 0, placeholder: 0, empty: 0,
+        missingCollections: [], byCollection: {}
+      }
+
+      cols.forEach(function (c) {
+        if (!c.ok) { summary.missingCollections.push(c.name); return }
+        summary.collections++
+        summary.docs += c.docs.length
+        const perCol = { docs: c.docs.length, local: 0, placeholder: 0, empty: 0 }
+
+        c.docs.forEach(function (d) {
+          const label = d.name || d.title || d._id
+          const imgs = []
+          walkImages(d, '', imgs, 0)
+
+          imgs.forEach(function (it) {
+            const t = classifyImg(it.value)
+            if (t === 'local' || t === 'placeholder') {
+              issues.push({
+                col: c.name, id: d._id, name: label,
+                field: it.field, value: it.value, type: t
+              })
+              perCol[t]++
+              summary[t]++
+            }
+          })
+
+          const req = REQUIRED_IMG[c.name] || []
+          req.forEach(function (f) {
+            const v = d[f]
+            if (!v) {
+              issues.push({ col: c.name, id: d._id, name: label, field: f, value: '', type: 'empty' })
+              perCol.empty++
+              summary.empty++
+            }
+          })
+        })
+
+        summary.byCollection[c.name] = perCol
+      })
+
+      // 空图最严重（页面直接空白）→ 包内路径（会 404）→ 占位图
+      const RANK = { empty: 0, local: 1, placeholder: 2 }
+      issues.sort(function (a, b) {
+        const d = RANK[a.type] - RANK[b.type]
+        if (d) return d
+        const c = String(a.col).localeCompare(String(b.col))
+        return c || String(a.name).localeCompare(String(b.name), 'zh')
+      })
+
+      return {
+        code: 0,
+        data: {
+          summary: summary,
+          issues: issues.slice(0, 500),
+          truncated: issues.length > 500,
+          total: issues.length
+        }
+      }
+    }
+
+    // ---------- 数据体检：校验 fileID 是否真实存在 ----------
+    if (action === 'auditVerify') {
+      const list = (Array.isArray(event.fileIDs) ? event.fileIDs : [])
+        .filter(function (v) { return typeof v === 'string' && /^cloud:\/\//.test(v) })
+        .slice(0, 50)
+      if (!list.length) return { code: 0, data: { checked: 0, missing: [] } }
+
+      const res = await cloud.getTempFileURL({ fileList: list })
+      const missing = ((res && res.fileList) || [])
+        .filter(function (f) { return f.status !== 0 })
+        .map(function (f) { return f.fileID })
+      return { code: 0, data: { checked: list.length, missing: missing } }
+    }
+
+    // ---------- 数据体检：一键修复（仅包内路径 → 云存储） ----------
+    if (action === 'auditFix') {
+      const col = String(event.col || '')
+      const id = String(event.id || '')
+      const field = String(event.field || '')
+      const value = String(event.value || '')
+
+      if (AUDIT_COLLECTIONS.indexOf(col) < 0) return { code: 400, msg: '不支持的集合：' + col }
+      if (!id) return { code: 400, msg: '缺少文档 ID' }
+      if (!field) return { code: 400, msg: '缺少字段名' }
+      // 嵌套字段（guide.xxx / images[0]）用点号更新会被当成字面 key，风险高，交给人工
+      if (/[.\[]/.test(field)) {
+        return { code: 400, msg: '嵌套字段（' + field + '）暂不支持自动修复，请在角色词条页手动改' }
+      }
+      if (!/^\/images\//.test(value)) {
+        return { code: 400, msg: '只支持把包内路径（/images/...）改为云存储路径' }
+      }
+
+      const fileID = CLOUD_PREFIX + value.replace(/^\/+/, '')
+      const patch = {}
+      patch[field] = fileID
+      patch.updateTime = db.serverDate()
+
+      const res = await db.collection(col).doc(id).update({ data: patch }).catch(function (e) {
+        return { err: e }
+      })
+      if (res && res.err) return { code: 500, msg: '写入失败：' + res.err.message }
+      return { code: 0, msg: '已修复', from: value, to: fileID, updated: (res && res.stats && res.stats.updated) || 0 }
     }
 
     return { code: 400, msg: '未知操作：' + action }
