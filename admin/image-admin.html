@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>归环攻略组 · 运营后台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%E5%BD%92%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="char-editor.css">
 <link rel="stylesheet" href="audit.css">
 <style>
@@ -233,11 +234,10 @@ details[open] summary { margin-bottom: 10px; }
     <h1>归环攻略组 · <span>运营后台</span></h1>
     <div class="spacer"></div>
     <div class="field">
-      环境
-      <input type="text" id="envId" value="cloud1-d0g9a165t9da7d7c9" style="width:270px">
+      接口
+      <input type="text" id="apiUrl" value="https://cloud1-d0g9a165t9da7d7c9-1473310713.ap-shanghai.app.tcloudbase.com/admin-api" style="width:430px">
     </div>
-    <button class="btn-primary" id="btnConnect">连接云存储</button>
-    <button class="btn-ghost" id="btnAccount">账号登录</button>
+    <button class="btn-primary" id="btnConnect">连接后台</button>
     <div class="field"><span class="dot" id="dot"></span><span id="connText">未连接</span></div>
   </header>
 
@@ -335,20 +335,18 @@ details[open] summary { margin-bottom: 10px; }
       </section>
 
       <section class="glass panel">
-        <div class="panel-title">一次性设置</div>
+        <div class="panel-title">连接方式</div>
         <details>
-          <summary>第一次使用请先做这三步</summary>
+          <summary>为什么现在不用配任何东西</summary>
           <ol class="help-list">
-            <li>云开发控制台 → 环境 → <b>登录授权</b> → 开启 <b>匿名登录</b></li>
-            <li>云开发控制台 → 环境 → <b>安全配置 / WEB 安全域名</b> → 添加 <code>localhost:8080</code></li>
-            <li>存储 → <b>权限设置</b> → 「所有用户可读，<b>所有用户可写</b>」<br>
-              <span style="color:var(--caption)">（若选「仅创建者可读写」，覆盖控制台传过的旧图会被拒；也可用自定义规则 <code>{"read": true, "write": "auth != null"}</code>）</span>
-            </li>
-            <li>角色词条：云函数 <code>admin-api</code> 需已部署（本页口令由它校验）</li>
+            <li>页面直接调云函数 <code>admin-api</code> 的 <b>HTTP 访问服务</b>，不走浏览器 SDK</li>
+            <li>所以<b>不需要</b>开匿名登录，也<b>不需要</b>配 WEB 安全域名</li>
+            <li>上传由云函数以管理员身份写存储，所以存储权限可以设成「只读不写」</li>
+            <li>写入全靠口令换的 token，没有口令改不了任何数据</li>
           </ol>
           <div class="hint" style="margin-top:10px;">
-            页面不能直接双击打开（<code>file://</code> 会被安全域名拦），请在 <code>admin</code> 目录下执行
-            <code>python -m http.server 8080</code>，再访问 <code>http://localhost:8080/image-admin.html</code>。
+            换端口、换电脑、换浏览器都不用重新配置；地址栏里的「接口」地址对得上就能用。<br>
+            若要重建环境，需要重新部署 <code>admin-api</code> 并建一条 <code>/admin-api</code> 的网关路由。
           </div>
         </details>
       </section>
@@ -441,25 +439,6 @@ details[open] summary { margin-bottom: 10px; }
 
 <div id="toast"></div>
 
-<div class="acct-mask" id="acctMask" hidden>
-  <div class="acct-box glass">
-    <div class="acct-title">管理员账号登录</div>
-    <div class="acct-sub">登录后是「真实用户」身份，不是匿名访客。这样可以把云存储的写权限收紧到<b>仅登录用户可写</b>，别人拿到环境 ID 也传不进文件。</div>
-    <label class="acct-row">用户名
-      <input id="acctUser" type="text" autocomplete="username" placeholder="控制台创建的用户名">
-    </label>
-    <label class="acct-row">密码
-      <input id="acctPass" type="password" autocomplete="current-password" placeholder="密码">
-    </label>
-    <div class="acct-tip" id="acctTip">在 云开发控制台 → 用户管理 → 新建用户 创建（用户名密码登录已默认启用）</div>
-    <div class="acct-actions">
-      <button class="btn-ghost" id="btnAcctCancel">取消</button>
-      <button class="btn-primary" id="btnAcctLogin">登录并连接</button>
-    </div>
-  </div>
-</div>
-
-<script src="https://static.cloudbase.net/cloudbase-js-sdk/1.7.2/cloudbase.full.js"></script>
 <script src="char-editor.js"></script>
 <script>
 (function () {
@@ -538,135 +517,126 @@ details[open] summary { margin-bottom: 10px; }
     return TYPES[type].dir + base;
   }
 
+  /* ---------- 接口客户端（直连云函数 HTTP 网关，不依赖 JS-SDK / 登录） ---------- */
+  var TOKEN_KEY = 'gh_admin_token';
+
+  function readToken() {
+    try { return sessionStorage.getItem(TOKEN_KEY) || '' } catch (e) { return '' }
+  }
+
+  function post(baseUrl, payload) {
+    return fetch(baseUrl, {
+      method: 'POST',
+      // text/plain 属于「简单请求」，浏览器不发预检，省掉 OPTIONS 往返
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(payload || {})
+    }).then(function (res) {
+      return res.text().then(function (txt) {
+        var data;
+        try {
+          data = JSON.parse(txt);
+        } catch (e) {
+          throw new Error('接口返回的不是 JSON（HTTP ' + res.status + '）：' + String(txt).slice(0, 100));
+        }
+        return data;
+      });
+    }).catch(function (e) {
+      var msg = (e && e.message) || String(e);
+      if (/Failed to fetch|NetworkError|Load failed|network/i.test(msg)) {
+        throw new Error('连不上接口，检查网络或地址是否写对：' + baseUrl);
+      }
+      throw e;
+    });
+  }
+
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () {
+        var s = String(r.result || '');
+        var i = s.indexOf(',');
+        resolve(i >= 0 ? s.slice(i + 1) : s);
+      };
+      r.onerror = function () { reject(new Error('读取本地文件失败')); };
+      r.readAsDataURL(file);
+    });
+  }
+
+  // 与旧 JS-SDK 保持同样的调用形状，这样 char-editor / audit-panel 无需改动
+  function createApiClient(baseUrl) {
+    return {
+      baseUrl: baseUrl,
+      callFunction: function (opt) {
+        return post(baseUrl, (opt && opt.data) || {}).then(function (r) { return { result: r } });
+      },
+      uploadFile: function (opt) {
+        var file = (opt && (opt.filePath || opt.file)) || null;
+        if (!file || typeof file === 'string') {
+          return Promise.reject(new Error('上传需要浏览器 File 对象'));
+        }
+        return fileToBase64(file).then(function (b64) {
+          return post(baseUrl, {
+            action: 'upload',
+            token: readToken(),
+            cloudPath: opt.cloudPath,
+            base64: b64
+          });
+        }).then(function (r) {
+          if (!r || r.code !== 0) throw new Error((r && r.msg) || '上传失败');
+          return { fileID: r.data.fileID, size: r.data.size };
+        });
+      },
+      getTempFileURL: function (opt) {
+        var list = ((opt && opt.fileList) || []).slice(0, 50);
+        return post(baseUrl, { action: 'tempUrls', token: readToken(), fileIDs: list })
+          .then(function (r) {
+            if (!r || r.code !== 0) throw new Error((r && r.msg) || '取临时链接失败');
+            var map = (r.data && r.data.map) || {};
+            return {
+              fileList: list.map(function (id) {
+                return map[id]
+                  ? { fileID: id, tempFileURL: map[id], status: 0 }
+                  : { fileID: id, tempFileURL: '', status: -1 };
+              })
+            };
+          });
+      }
+    };
+  }
+
   /* ---------- 连接 ---------- */
-  function finishConnect(app, mode, env) {
-    state.app = app;
+  function finishConnect(client, baseUrl) {
+    state.app = client;
     state.connected = true;
-    state.mode = mode;
+    state.mode = 'http';
     $('dot').className = 'dot on';
-    $('connText').textContent = mode === 'guest' ? '已连接 · 未登录'
-      : mode === 'account' ? '已连接 · 管理员账号' : '已连接';
+    $('connText').textContent = '已连接 · 直连接口';
     $('btnConnect').textContent = '已连接';
-    localStorage.setItem('gh_env', env);
-    toast(mode === 'guest' ? '连接成功（未登录直连）' : '连接成功，可以开始上传');
+    $('btnConnect').disabled = false;
+    try { localStorage.setItem('gh_api', baseUrl) } catch (e) {}
+    toast('连接成功，可以开始操作');
     refreshButtons();
-    connectHooks.forEach(function (fn) { try { fn(app) } catch (e) { console.error(e) } });
+    connectHooks.forEach(function (fn) { try { fn(client) } catch (e) { console.error(e) } });
   }
 
   function connect() {
-    if (typeof cloudbase === 'undefined') {
-      toast('SDK 未加载成功，检查网络后刷新页面', true);
+    var baseUrl = ($('apiUrl').value || '').trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(baseUrl)) {
+      toast('接口地址要以 https:// 开头', true);
       return;
     }
-    var env = $('envId').value.trim();
-    if (!env) { toast('请填写云环境 ID', true); return; }
 
     $('btnConnect').disabled = true;
     $('btnConnect').textContent = '连接中…';
+    $('dot').className = 'dot';
 
-    var app;
-    try {
-      app = cloudbase.init({ env: env });
-    } catch (e) {
-      onConnectFail(e);
-      return;
-    }
-    var auth = app.auth({ persistence: 'local' });
-
-    var tryLogin = function () {
-      if (auth.hasLoginState && auth.hasLoginState()) {
-        return Promise.resolve(localStorage.getItem('gh_acct') === '1' ? 'account' : 'auth');
+    var client = createApiClient(baseUrl);
+    post(baseUrl, { action: 'ping' }).then(function (r) {
+      if (!r || r.code !== 0) {
+        throw new Error((r && r.msg) || '接口没有返回正常结果');
       }
-      if (typeof auth.signInAnonymously === 'function') {
-        return auth.signInAnonymously().then(function () { return 'anonymous'; });
-      }
-      if (typeof auth.anonymousAuthProvider === 'function') {
-        return auth.anonymousAuthProvider().signIn().then(function () { return 'anonymous'; });
-      }
-      return Promise.resolve('guest');
-    };
-
-    // 探测云函数是否真能调通：口令故意给错，只看是否返回业务结果（而不是鉴权错误）
-    var probe = function () {
-      return app.callFunction({ name: 'admin-api', data: { action: 'login', password: '__probe__' } })
-        .then(function (res) {
-          var r = res && res.result;
-          if (r && typeof r.code === 'number') return true;
-          throw new Error('云函数 admin-api 返回格式异常，请确认已部署最新版本');
-        });
-    };
-
-    tryLogin().catch(function (e) {
-      // 匿名登录没开：退到「未登录直连」，依赖环境的「未登录用户访问云资源」开关
-      console.warn('[auth] 匿名登录不可用，改用未登录直连：', (e && (e.message || e.errMsg)) || e);
-      return 'guest';
-    }).then(function (mode) {
-      return probe().then(function () { return mode; });
-    }).then(function (mode) {
-      finishConnect(app, mode, env);
+      finishConnect(client, baseUrl);
     }).catch(onConnectFail);
-  }
-
-  /* ---------- 管理员账号登录（比匿名更安全） ---------- */
-  function acctTip(msg, isErr) {
-    var el = $('acctTip');
-    el.className = 'acct-tip' + (isErr ? ' err' : '');
-    el.textContent = msg;
-  }
-
-  function openAccount() {
-    $('acctMask').hidden = false;
-    acctTip('在 云开发控制台 → 用户管理 → 新建用户 创建（用户名密码登录已默认启用）');
-    setTimeout(function () { $('acctUser').focus(); }, 60);
-  }
-
-  function accountLogin() {
-    if (typeof cloudbase === 'undefined') { acctTip('SDK 未加载成功，刷新页面重试', true); return; }
-    var env = $('envId').value.trim();
-    var u = $('acctUser').value.trim();
-    var p = $('acctPass').value;
-    if (!env) { acctTip('请先填云环境 ID', true); return; }
-    if (!u || !p) { acctTip('用户名和密码都要填', true); return; }
-
-    $('btnAcctLogin').disabled = true;
-    $('btnAcctLogin').textContent = '登录中…';
-
-    var app;
-    try {
-      app = cloudbase.init({ env: env });
-    } catch (e) {
-      acctTip((e && e.message) || String(e), true);
-      $('btnAcctLogin').disabled = false;
-      $('btnAcctLogin').textContent = '登录并连接';
-      return;
-    }
-
-    var auth = app.auth({ persistence: 'local' });
-    var doSign;
-    if (typeof auth.signInWithUsernameAndPassword === 'function') {
-      doSign = auth.signInWithUsernameAndPassword(u, p);
-    } else if (typeof auth.signIn === 'function') {
-      doSign = auth.signIn({ username: u, password: p });
-    } else {
-      acctTip('当前 SDK 不支持用户名密码登录，请升级 SDK', true);
-      $('btnAcctLogin').disabled = false;
-      $('btnAcctLogin').textContent = '登录并连接';
-      return;
-    }
-
-    Promise.resolve(doSign).then(function () {
-      localStorage.setItem('gh_acct', '1');
-      $('acctMask').hidden = true;
-      $('acctPass').value = '';
-      finishConnect(app, 'account', env);
-      toast('管理员账号登录成功');
-    }).catch(function (e) {
-      var msg = (e && (e.message || e.errMsg)) || String(e);
-      acctTip('登录失败：' + msg, true);
-    }).then(function () {
-      $('btnAcctLogin').disabled = false;
-      $('btnAcctLogin').textContent = '登录并连接';
-    });
   }
 
   function onConnectFail(e) {
@@ -680,12 +650,12 @@ details[open] summary { margin-bottom: 10px; }
     console.error('[connect]', e);
 
     var hint = '';
-    if (/domain|origin|referer|whitelist|来源|安全域名|403|forbidden/i.test(msg)) {
-      hint = '把当前网址加入 WEB 安全域名（设置 → 其他设置）';
-    } else if (/not found|FUNCTION_NOT_FOUND|function.*exist/i.test(msg)) {
-      hint = '云函数 admin-api 未部署，先部署再连';
-    } else if (/anonymous|匿名|login|AUTH|未登录|INVALID_OPERATION|100007|permission/i.test(msg)) {
-      hint = '需开启「未登录用户访问云资源」（设置 → 权限设置）';
+    if (/Failed to fetch|NetworkError|连不上/i.test(msg)) {
+      hint = '接口地址可能写错了，或该路由还没生效（新建路由约 30 秒）';
+    } else if (/JSON|404|not found/i.test(msg)) {
+      hint = '云函数 admin-api 未部署，或网关路由 /admin-api 未创建';
+    } else if (/code.*500|服务器错误/i.test(msg)) {
+      hint = '云函数报错，去云开发控制台看 admin-api 日志';
     }
     if (hint) {
       setTimeout(function () { toast(hint, true); }, 2700);
@@ -976,15 +946,8 @@ details[open] summary { margin-bottom: 10px; }
   });
 
   $('btnConnect').addEventListener('click', connect);
-
-  $('btnAccount').addEventListener('click', openAccount);
-  $('btnAcctCancel').addEventListener('click', function () { $('acctMask').hidden = true; });
-  $('btnAcctLogin').addEventListener('click', accountLogin);
-  $('acctMask').addEventListener('click', function (e) {
-    if (e.target === $('acctMask')) $('acctMask').hidden = true;
-  });
-  $('acctPass').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') accountLogin();
+  $('apiUrl').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') connect();
   });
   $('btnUpload').addEventListener('click', uploadAll);
   $('btnClear').addEventListener('click', function () {
@@ -1039,10 +1002,10 @@ details[open] summary { margin-bottom: 10px; }
     URL.revokeObjectURL(a.href);
   });
 
-  // 恢复上次的环境
+  // 恢复上次的接口地址
   try {
-    var saved = localStorage.getItem('gh_env');
-    if (saved) $('envId').value = saved;
+    var saved = localStorage.getItem('gh_api');
+    if (saved) $('apiUrl').value = saved;
   } catch (e) {}
 
   /* ---------- 页签切换 ---------- */

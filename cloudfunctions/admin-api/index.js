@@ -38,7 +38,13 @@ const STR_FIELDS = {
 const ARR_FIELDS = ['positions', 'images']
 
 // 云存储前缀：与 miniprogram/utils/util.js 的 CLOUD_FILE_PREFIX 保持一致
+const ENV_ID = 'cloud1-d0g9a165t9da7d7c9'
 const CLOUD_PREFIX = 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/'
+
+// 网页后台上传：只允许写进 images/ 下，防止误写到其它目录
+const UPLOAD_PREFIX = 'images/'
+// 单文件上限（base64 解码后），够放 4K 立绘；再大请先压缩
+const UPLOAD_MAX_BYTES = 6 * 1024 * 1024
 
 // 数据体检覆盖的集合（不存在的集合会被跳过，不报错）
 const AUDIT_COLLECTIONS = ['characters', 'news', 'pvs', 'wallpapers', 'spirits']
@@ -150,10 +156,15 @@ function pickPatch(patch) {
   return data
 }
 
-exports.main = async (event) => {
+async function handleAction(event) {
   const action = String(event.action || '')
 
   try {
+    // ---------- 连通性探测（不需要口令，只回版本信息） ----------
+    if (action === 'ping') {
+      return { code: 0, data: { env: ENV_ID, api: 'admin-api', http: true, time: Date.now() } }
+    }
+
     // ---------- 登录 ----------
     if (action === 'login') {
       const pwd = await getAdminPwd()
@@ -166,6 +177,61 @@ exports.main = async (event) => {
     // 以下动作全部需要 token
     if (!await authed(event)) {
       return { code: 401, msg: '登录已失效，请重新输入口令' }
+    }
+
+    // ---------- 网页后台上传（base64 → 云存储） ----------
+    if (action === 'upload') {
+      const cloudPath = String(event.cloudPath || '').replace(/^\/+/, '')
+      const b64 = String(event.base64 || '')
+      if (!cloudPath) return { code: 400, msg: '缺少 cloudPath' }
+      if (cloudPath.indexOf('..') >= 0 || !/^[\w\-./]+$/.test(cloudPath)) {
+        return { code: 400, msg: '路径含非法字符' }
+      }
+      if (cloudPath.indexOf(UPLOAD_PREFIX) !== 0) {
+        return { code: 400, msg: '只允许上传到 ' + UPLOAD_PREFIX + ' 目录下' }
+      }
+      if (!b64) return { code: 400, msg: '文件内容为空' }
+
+      const buf = Buffer.from(b64, 'base64')
+      if (!buf.length) return { code: 400, msg: '文件内容解析失败' }
+      if (buf.length > UPLOAD_MAX_BYTES) {
+        return { code: 413, msg: '文件过大（' + (buf.length / 1048576).toFixed(1) + 'MB），上限 6MB，请先压缩' }
+      }
+
+      const up = await cloud.uploadFile({ cloudPath: cloudPath, fileContent: buf })
+      return {
+        code: 0,
+        data: { fileID: up.fileID, size: buf.length, cloudPath: cloudPath }
+      }
+    }
+
+    // ---------- 批量换临时链接（给后台预览已有图片用） ----------
+    if (action === 'tempUrls') {
+      const list = (Array.isArray(event.fileIDs) ? event.fileIDs : [])
+        .filter(function (v) { return typeof v === 'string' && /^cloud:\/\//.test(v) })
+        .slice(0, 50)
+      if (!list.length) return { code: 0, data: { map: {} } }
+
+      const res = await cloud.getTempFileURL({ fileList: list })
+      const map = {}
+      ;((res && res.fileList) || []).forEach(function (f) {
+        if (f.status === 0 && f.tempFileURL) map[f.fileID] = f.tempFileURL
+      })
+      return { code: 0, data: { map: map } }
+    }
+
+    // ---------- 删除云存储文件（只允许 images/ 下） ----------
+    if (action === 'deleteFile') {
+      const fileID = String(event.fileID || '')
+      if (!/^cloud:\/\/[^/]+\/images\//.test(fileID)) {
+        return { code: 400, msg: '只允许删除 images/ 目录下的文件' }
+      }
+      const res = await cloud.deleteFile({ fileList: [fileID] }).catch(function (e) {
+        return { fileList: [{ status: -1, errMsg: (e && e.message) || '调用失败' }] }
+      })
+      const f = ((res && res.fileList) || [])[0] || {}
+      if (f.status !== 0) return { code: 500, msg: '删除失败：' + (f.errMsg || '未知原因') }
+      return { code: 0, msg: '已删除', fileID: fileID }
     }
 
     // ---------- 统计 ----------
@@ -395,4 +461,39 @@ exports.main = async (event) => {
     console.error('[admin-api]', action, err)
     return { code: 500, msg: '服务器错误：' + (err.message || err) }
   }
+}
+
+// CORS 头：后台可能是本地文件（file://）或任意域名，这里放开读权限
+const CORS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Max-Age': '86400'
+}
+
+/**
+ * 入口：同时支持两种调用方式
+ *   1) 小程序 / JS-SDK 的 callFunction —— event 就是业务参数
+ *   2) HTTP 网关（云函数 HTTP 访问服务）—— event 带 httpMethod/body，需解析并按 HTTP 响应返回
+ */
+exports.main = async (event, context) => {
+  event = event || {}
+  const isHttp = !!(event.httpMethod || event.requestContext || typeof event.body === 'string')
+  if (!isHttp) return handleAction(event)
+
+  const method = String(event.httpMethod || 'POST').toUpperCase()
+  if (method === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' }
+
+  let payload = {}
+  try {
+    let raw = event.body || '{}'
+    if (event.isBase64Encoded) raw = Buffer.from(raw, 'base64').toString('utf8')
+    payload = JSON.parse(raw)
+  } catch (e) {
+    return { statusCode: 200, headers: CORS, body: JSON.stringify({ code: 400, msg: '请求体不是合法 JSON' }) }
+  }
+
+  const result = await handleAction(payload)
+  return { statusCode: 200, headers: CORS, body: JSON.stringify(result) }
 }
