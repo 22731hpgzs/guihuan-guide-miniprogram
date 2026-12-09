@@ -228,12 +228,22 @@ function getElementCode(element) {
 // "/images/xxx.jpg" 这类包内绝对路径，渲染层会去 __pageframe__ 里找文件从而 404。
 // 这里统一改写成 fileID；已经是 cloud:// 的原样返回，天然幂等。
 var CLOUD_FILE_PREFIX = 'cloud://cloud1-d0g9a165t9da7d7c9.636c-cloud1-d0g9a165t9da7d7c9-1473310713/'
-// 这两张兜底图仍保留在包内，不能改写（离线时也要能显示）
+// 这些目录下的图仍留在包内，不做改写（体积小、要求离线可用、或本来就是兜底图）
+// 其余 /images/...、/packageA/images/... 一律视为「已迁到云存储的旧路径」，改写成 fileID
 var LOCAL_ONLY_IMAGES = { '/images/bg/empty-art.png': 1, '/images/logo/logo.png': 1 }
+var LOCAL_ONLY_DIRS = ['/images/tab/', '/images/logo/', '/images/bg/', '/images/icons/', '/images/local/']
+
+function isLocalOnlyImage(v) {
+  if (LOCAL_ONLY_IMAGES[v]) return true
+  for (var i = 0; i < LOCAL_ONLY_DIRS.length; i++) {
+    if (v.indexOf(LOCAL_ONLY_DIRS[i]) === 0) return true
+  }
+  return false
+}
 
 function toCloudPath(v) {
   if (typeof v !== 'string' || !v) return v
-  if (LOCAL_ONLY_IMAGES[v]) return v
+  if (isLocalOnlyImage(v)) return v
   if (v.indexOf('/packageA/images/') === 0) return CLOUD_FILE_PREFIX + v.slice('/packageA/'.length)
   if (v.indexOf('/images/') === 0) return CLOUD_FILE_PREFIX + v.slice(1)
   return v
