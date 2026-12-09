@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>归环攻略组 · 图片上传后台</title>
+<title>归环攻略组 · 运营后台</title>
+<link rel="stylesheet" href="char-editor.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -172,13 +173,39 @@ details summary { cursor: pointer; font-size: 12.5px; color: var(--primary); out
 details[open] summary { margin-bottom: 10px; }
 .help-list { font-size: 12px; line-height: 2; color: var(--text); padding-left: 18px; }
 .help-list code { color: var(--primary); background: rgba(123,211,255,.1); padding: 1px 5px; border-radius: 4px; }
+
+/* 写回角色 */
+.bind-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.bind-label { font-size: 12px; color: var(--caption); flex-shrink: 0; }
+.bind-row select { min-width: 220px; }
+
+/* 顶部页签 */
+.tabs { display: flex; gap: 8px; padding: 6px; }
+.tab {
+  flex: 1; background: transparent; color: var(--caption);
+  border: 1px solid transparent; border-radius: 10px;
+  padding: 10px 16px; font-size: 13.5px; font-weight: 600;
+}
+.tab:hover { color: var(--title); background: rgba(255,255,255,0.05); }
+.tab.active {
+  color: var(--title);
+  background: linear-gradient(135deg, rgba(123,211,255,.18), rgba(167,139,255,.18));
+  border-color: rgba(123,211,255,.4);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15);
+}
+.tab .tab-badge {
+  display: inline-block; margin-left: 6px; font-size: 10.5px; font-weight: 500;
+  color: #8D97B0; background: rgba(255,255,255,.08);
+  padding: 1px 7px; border-radius: 20px; vertical-align: 1px;
+}
+.tab.active .tab-badge { color: var(--title); background: rgba(255,255,255,.14); }
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <header class="glass">
-    <h1>归环攻略组 · <span>图片上传后台</span></h1>
+    <h1>归环攻略组 · <span>运营后台</span></h1>
     <div class="spacer"></div>
     <div class="field">
       环境
@@ -188,7 +215,12 @@ details[open] summary { margin-bottom: 10px; }
     <div class="field"><span class="dot" id="dot"></span><span id="connText">未连接</span></div>
   </header>
 
-  <main>
+  <nav class="tabs glass">
+    <button class="tab active" data-tab="images">图片上传<span class="tab-badge">按命名规则自动落库</span></button>
+    <button class="tab" data-tab="chars">角色词条<span class="tab-badge">同小程序内编辑能力</span></button>
+  </nav>
+
+  <main id="pane-images">
     <div style="display:flex;flex-direction:column;gap:16px;">
 
       <section class="glass panel">
@@ -226,6 +258,15 @@ details[open] summary { margin-bottom: 10px; }
           <button class="btn-ghost" id="btnExport" disabled>导出结果 .txt</button>
         </div>
         <div class="result-box" id="resultBox">上传完成后，这里会列出每个文件的 fileID，以及可直接粘贴的字段 JSON。</div>
+
+        <div class="bind-row">
+          <span class="bind-label">写回角色</span>
+          <select id="bindChar"><option value="">先在「角色词条」页登录</option></select>
+          <button class="btn-ghost" id="btnBind" disabled>写入字段</button>
+        </div>
+        <div class="hint" id="bindHint">
+          把本次上传的横版 / 头像 / 高清图直接写进该角色的 <code>cover</code> / <code>portrait</code> / <code>hd</code>，不用再手动粘 JSON。
+        </div>
       </section>
 
     </div>
@@ -273,7 +314,10 @@ details[open] summary { margin-bottom: 10px; }
           <ol class="help-list">
             <li>云开发控制台 → 环境 → <b>登录授权</b> → 开启 <b>匿名登录</b></li>
             <li>云开发控制台 → 环境 → <b>安全配置 / WEB 安全域名</b> → 添加 <code>localhost:8080</code></li>
-            <li>存储 → <b>权限设置</b> → 「所有用户可读，仅创建者可读写」</li>
+            <li>存储 → <b>权限设置</b> → 「所有用户可读，<b>所有用户可写</b>」<br>
+              <span style="color:var(--caption)">（若选「仅创建者可读写」，覆盖控制台传过的旧图会被拒；也可用自定义规则 <code>{"read": true, "write": "auth != null"}</code>）</span>
+            </li>
+            <li>角色词条：云函数 <code>admin-api</code> 需已部署（本页口令由它校验）</li>
           </ol>
           <div class="hint" style="margin-top:10px;">
             页面不能直接双击打开（<code>file://</code> 会被安全域名拦），请在 <code>admin</code> 目录下执行
@@ -296,11 +340,43 @@ details[open] summary { margin-bottom: 10px; }
 
     </div>
   </main>
+
+  <main id="pane-chars" class="chars-main" hidden>
+    <section class="glass panel char-list-panel">
+      <div class="panel-title">角色列表 <span class="count" id="charCount">0</span></div>
+      <div class="list-tools">
+        <input type="text" id="charSearch" placeholder="搜索 名称 / ID / 阵营">
+        <button class="btn-ghost" id="btnNewChar">＋ 新建</button>
+      </div>
+      <div class="char-list" id="charList"></div>
+      <div class="empty" id="charListEmpty">连接云环境后自动加载角色列表</div>
+      <div class="list-foot">
+        <button class="btn-ghost" id="btnReloadChars">刷新</button>
+        <span class="hint" id="charStatHint"></span>
+      </div>
+    </section>
+
+    <section class="glass panel char-editor-panel">
+      <div class="editor-gate" id="charGate">
+        <div class="gate-icon">🔒</div>
+        <div class="gate-title">需要管理员口令</div>
+        <div class="gate-sub">角色词条会直接写入线上数据库，保存后立即对全部用户生效</div>
+        <div class="gate-row">
+          <input type="password" id="adminPwd" placeholder="管理员口令">
+          <button class="btn-primary" id="btnLogin">进入</button>
+        </div>
+        <div class="gate-tip">口令由云函数 <code>admin-api</code> 校验，可在 <code>config.adminPassword</code> 修改</div>
+      </div>
+      <div class="editor-empty" id="charEditorEmpty" hidden>从左侧选择一个角色开始编辑，或点「＋ 新建」</div>
+      <div id="charForm" hidden></div>
+    </section>
+  </main>
 </div>
 
 <div id="toast"></div>
 
 <script src="https://static.cloudbase.net/cloudbase-js-sdk/1.7.2/cloudbase.full.js"></script>
+<script src="char-editor.js"></script>
 <script>
 (function () {
   'use strict';
@@ -320,6 +396,7 @@ details[open] summary { margin-bottom: 10px; }
     items: []      // {id, file, name, type, path, fileID, status, error, thumb}
   };
   var seq = 0;
+  var connectHooks = [];
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -408,6 +485,7 @@ details[open] summary { margin-bottom: 10px; }
         localStorage.setItem('gh_env', env);
         toast('连接成功，可以开始上传');
         refreshButtons();
+        connectHooks.forEach(function (fn) { try { fn(app) } catch (e) { console.error(e) } });
       }).catch(function (e) {
         throw e;
       });
@@ -555,6 +633,7 @@ details[open] summary { margin-bottom: 10px; }
       var ok = pending.filter(function (i) { return i.status === 'ok'; }).length;
       var bad = pending.length - ok;
       toast(bad ? (ok + ' 张成功，' + bad + ' 张失败') : (ok + ' 张全部上传成功'), bad > 0);
+      refreshBindList();
     }
 
     pump();
@@ -626,6 +705,45 @@ details[open] summary { margin-bottom: 10px; }
     document.body.removeChild(ta);
   }
 
+  /* ---------- 写回角色字段 ---------- */
+  function uploadedFields() {
+    var byType = {};
+    okItems().forEach(function (i) { byType[i.type] = i.fileID; });
+    var f = {};
+    if (byType.landscape) f.cover = byType.landscape;
+    if (byType.portrait) f.portrait = byType.portrait;
+    if (byType.hd) f.hd = byType.hd;
+    if (byType.spirit) f.spiritCover = byType.spirit;
+    return f;
+  }
+
+  function updateBindBtn() {
+    var sel = $('bindChar');
+    if (!sel) return;
+    $('btnBind').disabled = !(sel.value && Object.keys(uploadedFields()).length);
+  }
+
+  function refreshBindList() {
+    var sel = $('bindChar');
+    if (!sel) return;
+    if (!window.CharEditor || !window.CharEditor.hasToken()) {
+      sel.innerHTML = '<option value="">先在「角色词条」页登录</option>';
+      $('btnBind').disabled = true;
+      return;
+    }
+    window.CharEditor.fetchChars().then(function (list) {
+      var cur = sel.value;
+      sel.innerHTML = '<option value="">选择角色…</option>' + list.map(function (d) {
+        return '<option value="' + esc(d._id) + '">' + esc(d.name || d._id) + '（' + esc(d._id) + '）</option>';
+      }).join('');
+      if (cur) sel.value = cur;
+      updateBindBtn();
+    }).catch(function () {
+      sel.innerHTML = '<option value="">读取角色列表失败</option>';
+      $('btnBind').disabled = true;
+    });
+  }
+
   /* ---------- 事件绑定 ---------- */
   $('dropzone').addEventListener('click', function () { $('fileInput').click(); });
   $('fileInput').addEventListener('change', function (e) {
@@ -681,6 +799,26 @@ details[open] summary { margin-bottom: 10px; }
     state.items.forEach(function (i) { if (i.thumb) URL.revokeObjectURL(i.thumb); });
     state.items = [];
     render();
+    refreshBindList();
+  });
+
+  $('bindChar').addEventListener('change', updateBindBtn);
+  $('btnBind').addEventListener('click', function () {
+    var id = $('bindChar').value;
+    var fields = uploadedFields();
+    if (!id || !Object.keys(fields).length) { toast('请选择角色并先完成上传', true); return; }
+    if (!confirm('把 ' + Object.keys(fields).join(' / ') + ' 写入角色 ' + id + '？\n保存后立即对用户生效。')) return;
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '写入中…';
+    window.CharEditor.bindImages(id, fields).then(function () {
+      toast('已写入 ' + id);
+    }).catch(function (e) {
+      toast('写入失败：' + (e.message || e), true);
+    }).then(function () {
+      btn.textContent = '写入字段';
+      updateBindBtn();
+    });
   });
 
   $('btnCopyIds').addEventListener('click', function () {
@@ -714,6 +852,32 @@ details[open] summary { margin-bottom: 10px; }
     var saved = localStorage.getItem('gh_env');
     if (saved) $('envId').value = saved;
   } catch (e) {}
+
+  /* ---------- 页签切换 ---------- */
+  function switchTab(name) {
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === name);
+    });
+    $('pane-images').hidden = name !== 'images';
+    $('pane-chars').hidden = name !== 'chars';
+    if (name === 'chars' && window.CharEditor) window.CharEditor.onShow();
+    if (name === 'images') refreshBindList();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+  });
+
+  /* ---------- 对外暴露（供 char-editor.js 复用） ---------- */
+  window.ADMIN = {
+    getApp: function () { return state.app; },
+    isConnected: function () { return state.connected; },
+    toast: toast,
+    esc: esc,
+    safeName: safeName,
+    copyText: copyText,
+    onConnect: function (fn) { connectHooks.push(fn); },
+    connect: connect
+  };
 
   render();
 })();
