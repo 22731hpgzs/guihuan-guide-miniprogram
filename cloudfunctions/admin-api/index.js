@@ -2,18 +2,24 @@
  * 云函数：admin-api
  * 网页运营后台（admin/image-admin.html）专用接口
  *
- * 鉴权：口令换 token
- *   - 口令取 config.adminPassword，未配置时用 DEFAULT_ADMIN_PWD
- *   - token = sha256(口令 + '|' + 固定盐)，改口令即让旧 token 全部失效
- *   - 每次请求带 token，服务端重算比对（浏览器里不存明文口令）
+ * 安全模型（v2）：
+ *   - 口令：scrypt 加盐哈希存 config.adminPasswordHash，兼容老的明文 adminPassword
+ *   - 令牌：HMAC 签名的 <过期时间>.<签名>，默认 8 小时；改口令/全部下线下 tokenVersion+1 → 旧令牌立刻失效
+ *   - 限流：同 IP 连续 5 次失败开始锁定（3 分钟起指数增长），10 分钟内全局 40 次失败则全局锁 15 分钟
+ *   - 审计：写操作与登录尝试落 admin_logs（时间/IP/UA/对象），保留 500 条
+ *   - CORS：只回白名单来源，其它站点读不到响应
  *
  * 能力：
- *   login      口令换 token
- *   overview   角色总数 / 已发布 / 有攻略 等基础统计
- *   listChars  角色列表（精简字段 + 是否有攻略）
- *   getChar    单个角色完整文档
- *   saveChar   白名单字段更新；文档不存在时自动创建
- *   deleteChar 删除角色（需二次确认参数 confirmId === id）
+ *   ping            连通性探测
+ *   login           口令换 token（限流 + 弱口令标记）
+ *   securityStatus  安全中心数据（会话剩余、失败次数、日志条数…）
+ *   changePassword  改口令（旧 token 全部作废）
+ *   revokeAll       其它会话全部下线
+ *   logout          记一笔退出
+ *   logs / clearLogs 审计日志
+ *   overview / listChars / getChar / saveChar / deleteChar
+ *   upload / tempUrls / deleteFile
+ *   audit / auditVerify / auditFix
  */
 const cloud = require('wx-server-sdk')
 const crypto = require('crypto')
@@ -22,8 +28,46 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 
 // 默认口令：可在云数据库 config 集合的 adminPassword 字段覆盖（改后即时生效，无需重新部署）
+// 用默认口令登录时接口会回 token.weak = true，后台会挂横幅提醒尽快改掉
 const DEFAULT_ADMIN_PWD = 'Guihuan@2026'
-const TOKEN_SALT = 'guihuan-admin-v1'
+
+/* ==================== 安全策略参数 ==================== */
+// 会话有效期：到期必须重新输入口令。token 是签名令牌（HMAC），校验不需要查库，所以很快
+const TOKEN_TTL_MS = 8 * 60 * 60 * 1000
+// 剩余不足这么多时，前端提示「即将过期」
+const TOKEN_SOON_MS = 30 * 60 * 1000
+
+// 口令强度：长度下限，以及明确的弱口令黑名单（小写比较）
+const MIN_PWD_LEN = 10
+const WEAK_PWDS = [
+  '123456', '1234567', '12345678', '123456789', '1234567890',
+  'password', 'password123', 'admin', 'admin123', 'qwerty123',
+  'abc123456', 'guihuan', 'guihuan2026', 'guihuan@2026', '88888888'
+]
+
+// 登录限流：同一来源连续 5 次失败开始锁定，时长按失败次数指数增长（3 分钟起，最长 1 小时）
+const FAIL_THRESHOLD = 5
+const LOCK_BASE_MS = 3 * 60 * 1000
+const LOCK_MAX_MS = 60 * 60 * 1000
+// 全局熔断：10 分钟内累计 40 次失败 → 所有来源一起锁 15 分钟（挡分布式撞库）
+const GLOBAL_FAIL_MAX = 40
+const GLOBAL_WINDOW_MS = 10 * 60 * 1000
+const GLOBAL_LOCK_MS = 15 * 60 * 1000
+
+// 安全相关集合：失败计数 + 审计日志
+const GUARD_COLL = 'admin_guard'
+const LOG_COLL = 'admin_logs'
+const LOG_KEEP = 500      // 日志最多保留条数，超出时按时间淘汰最旧的
+const LOG_LIST_MAX = 200  // 单次最多返回条数
+
+// 允许跨域调用本接口的来源。命中的来源才回 ACAO 头，其余来源浏览器直接读不到响应
+// （HTTP 网关是公开地址，CORS 是浏览器侧的第二道门；真正的门是口令 + token）
+const CORS_ORIGIN_RULES = [
+  /^https:\/\/([a-z0-9-]+\.)*workbuddy\.host$/i,
+  /^https:\/\/([a-z0-9-]+\.)*tcloudbaseapp\.com$/i,
+  /^http:\/\/localhost(:\d+)?$/i,
+  /^http:\/\/127\.0\.0\.1(:\d+)?$/i
+]
 
 const ELEMENTS = ['光', '暗', '岩', '冰', '火', '水', '风']
 const STATUSES = ['published', 'draft', 'archived']
@@ -86,25 +130,255 @@ function classifyImg(v) {
   return 'unknown'
 }
 
-function sign(pwd) {
-  return crypto.createHash('sha256').update(String(pwd) + '|' + TOKEN_SALT).digest('hex')
+/* ==================== 口令与令牌 ==================== */
+
+function sha256(s) {
+  return crypto.createHash('sha256').update(String(s)).digest('hex')
 }
 
-async function getAdminPwd() {
+function hmacHex(secret, msg) {
+  return crypto.createHmac('sha256', String(secret)).update(String(msg)).digest('hex')
+}
+
+// 定长比较：避免通过响应时间差异猜口令或签名
+function safeEq(a, b) {
+  const x = Buffer.from(String(a))
+  const y = Buffer.from(String(b))
+  if (x.length !== y.length) return false
+  return crypto.timingSafeEqual(x, y)
+}
+
+// scrypt 加盐哈希：库里不存明文口令（老数据是明文，第一次改口令后自动迁移）
+function scryptHex(pwd, salt) {
+  return crypto.scryptSync(String(pwd), String(salt), 32).toString('hex')
+}
+
+async function loadCfg() {
   try {
     const r = await db.collection('config').limit(1).get()
-    const cfg = (r.data && r.data[0]) || {}
-    return String(cfg.adminPassword || DEFAULT_ADMIN_PWD)
+    return (r.data && r.data[0]) || {}
   } catch (e) {
-    return DEFAULT_ADMIN_PWD
+    return {}
   }
 }
 
-async function authed(event) {
-  const token = String(event.token || '')
-  if (!token) return false
-  const pwd = await getAdminPwd()
-  return token === sign(pwd)
+// 签名密钥：优先用 config.tokenSecret；没有就由环境 + 凭据派生（保证冷启动之间一致）
+function cfgSecret(cfg) {
+  if (cfg.tokenSecret) return String(cfg.tokenSecret)
+  const seed = String(cfg.adminPasswordHash || cfg.adminPassword || DEFAULT_ADMIN_PWD)
+  return sha256('gh-token-v2|' + ENV_ID + '|' + seed)
+}
+
+// 是否还在用默认/明文口令
+function pwdIsWeak(cfg) {
+  if (!cfg.adminPasswordHash) return true
+  return false
+}
+
+async function verifyPassword(input) {
+  const pwd = String(input || '')
+  if (!pwd) return false
+  const cfg = await loadCfg()
+  if (cfg.adminPasswordHash && cfg.adminPwdSalt) {
+    return safeEq(scryptHex(pwd, cfg.adminPwdSalt), cfg.adminPasswordHash)
+  }
+  // 兼容老数据：config.adminPassword 明文（或内置默认值）
+  const stored = String(cfg.adminPassword || DEFAULT_ADMIN_PWD)
+  return safeEq(sha256(pwd), sha256(stored))
+}
+
+// 把签名密钥落库（一次即可），落不下来就用派生值，不影响可用性
+async function ensureSecret(cfg) {
+  if (cfg.tokenSecret) return String(cfg.tokenSecret)
+  const rnd = crypto.randomBytes(24).toString('hex')
+  try {
+    if (cfg._id) {
+      await db.collection('config').doc(cfg._id).update({ data: { tokenSecret: rnd, updateTime: db.serverDate() } })
+    } else {
+      await addWithEnsure('config', { tokenSecret: rnd, adminPassword: DEFAULT_ADMIN_PWD, tokenVersion: 0, createTime: db.serverDate() })
+    }
+    return rnd
+  } catch (e) {
+    console.warn('[admin-api] tokenSecret 未落库，用派生密钥：', e.message)
+    return cfgSecret(cfg)
+  }
+}
+
+/**
+ * 令牌格式：<exp 的 36 进制>.<hmac 前 40 位>
+ * exp 参与签名，所以改不了过期时间；改口令会把 tokenVersion +1，旧 token 全部作废。
+ */
+async function mintToken(cfg) {
+  const conf = cfg || await loadCfg()
+  const secret = await ensureSecret(conf)
+  const exp = Date.now() + TOKEN_TTL_MS
+  const ver = Number(conf.tokenVersion || 0)
+  const sig = hmacHex(secret, 'v2|' + exp + '|' + ver).slice(0, 40)
+  return { token: exp.toString(36) + '.' + sig, expiresAt: exp, ttl: TOKEN_TTL_MS, version: ver, weak: pwdIsWeak(conf) }
+}
+
+async function checkToken(event) {
+  const raw = String(event.token || '')
+  const dot = raw.indexOf('.')
+  const expiredMsg = '会话已失效，请重新输入口令'
+  if (dot <= 0) return { ok: false, msg: expiredMsg }
+  const exp = parseInt(raw.slice(0, dot), 36)
+  const sig = raw.slice(dot + 1)
+  if (!isFinite(exp) || sig.length !== 40) return { ok: false, msg: expiredMsg }
+
+  const cfg = await loadCfg()
+  const expect = hmacHex(cfgSecret(cfg), 'v2|' + exp + '|' + Number(cfg.tokenVersion || 0)).slice(0, 40)
+  if (!safeEq(sig, expect)) return { ok: false, msg: expiredMsg }
+  if (Date.now() > exp) return { ok: false, msg: '会话已过期，请重新输入口令' }
+  return { ok: true, expiresAt: exp, remainMs: exp - Date.now(), nearExpire: (exp - Date.now()) < TOKEN_SOON_MS }
+}
+
+/* ==================== 登录失败限流 ==================== */
+
+function ipOf(event) {
+  const h = (event && event.headers) || {}
+  const xff = h['x-forwarded-for'] || h['X-Forwarded-For'] || ''
+  const first = String(xff).split(',')[0].trim()
+  if (first) return first
+  const hx = h['x-real-ip'] || h['X-Real-IP']
+  if (hx) return hx
+  const ctx = event && event.requestContext
+  if (ctx && ctx.sourceIp) return String(ctx.sourceIp)
+  return 'unknown'
+}
+
+// 只存 IP 的哈希，方便计数但不留访客明文地址
+function ipKey(ip) {
+  return 'ip-' + sha256('gh-guard|' + ip).slice(0, 20)
+}
+
+async function guardRead(key) {
+  try {
+    const r = await db.collection(GUARD_COLL).doc(key).get()
+    return (r && r.data) || null
+  } catch (e) {
+    return null
+  }
+}
+
+async function guardWrite(key, data) {
+  try {
+    await db.collection(GUARD_COLL).doc(key).set({ data: data })
+    return true
+  } catch (e) {
+    // 集合不存在：建一次再写
+    try { await db.createCollection(GUARD_COLL) } catch (e2) {}
+    try {
+      await db.collection(GUARD_COLL).doc(key).set({ data: data })
+      return true
+    } catch (e3) {
+      console.warn('[admin-api] 限流计数写入失败：', e3.message)
+      return false
+    }
+  }
+}
+
+function failWindow(doc) {
+  if (!doc) return 0
+  const last = Number(doc.lastFailAt || 0)
+  if (!last || Date.now() - last > GLOBAL_WINDOW_MS) return 0
+  return Number(doc.fails || 0)
+}
+
+async function guardState(ip) {
+  const now = Date.now()
+  const g = await guardRead('global')
+  if (g && Number(g.lockedUntil || 0) > now) {
+    return { locked: true, scope: 'global', retryAfter: Math.ceil((Number(g.lockedUntil) - now) / 1000) }
+  }
+  const st = await guardRead(ipKey(ip))
+  if (st && Number(st.lockedUntil || 0) > now) {
+    return { locked: true, scope: 'ip', retryAfter: Math.ceil((Number(st.lockedUntil) - now) / 1000) }
+  }
+  const fails = failWindow(st)
+  return { locked: false, fails: fails, remain: Math.max(0, FAIL_THRESHOLD - fails), threshold: FAIL_THRESHOLD }
+}
+
+async function guardFail(ip) {
+  const now = Date.now()
+  const key = ipKey(ip)
+  const st = await guardRead(key)
+  const fails = failWindow(st) + 1
+  let lockedUntil = 0
+  if (fails >= FAIL_THRESHOLD) {
+    const ms = Math.min(LOCK_MAX_MS, LOCK_BASE_MS * Math.pow(2, fails - FAIL_THRESHOLD))
+    lockedUntil = now + ms
+  }
+  await guardWrite(key, { fails: fails, lastFailAt: now, lockedUntil: lockedUntil, ipHash: key })
+
+  const g = await guardRead('global')
+  const gFails = failWindow(g) + 1
+  let gLock = 0
+  if (gFails >= GLOBAL_FAIL_MAX) gLock = now + GLOBAL_LOCK_MS
+  await guardWrite('global', { fails: gFails, lastFailAt: now, lockedUntil: gLock })
+
+  return {
+    fails: fails,
+    lockedUntil: lockedUntil,
+    retryAfter: lockedUntil ? Math.ceil((lockedUntil - now) / 1000) : 0,
+    globalLockedUntil: gLock,
+    globalRetryAfter: gLock ? Math.ceil((gLock - now) / 1000) : 0
+  }
+}
+
+async function guardReset(ip) {
+  await guardWrite(ipKey(ip), { fails: 0, lastFailAt: 0, lockedUntil: 0 })
+}
+
+/* ==================== 审计日志 ==================== */
+
+// add 到不存在的集合会报错：建一次再写，避免每次都要先手动建集合
+async function addWithEnsure(coll, data) {
+  try {
+    return await db.collection(coll).add({ data: data })
+  } catch (e) {
+    if (!/not exist|not found|DATABASE_COLLECTION_NOT_EXIST/i.test(String(e && e.message))) throw e
+    await db.createCollection(coll).catch(function () {})
+    return await db.collection(coll).add({ data: data })
+  }
+}
+
+/**
+ * 写审计日志。只记录「有副作用」的动作与登录尝试，不记录读操作，避免日志被刷爆。
+ * 写失败不影响业务（日志是旁路），只在控制台告警。
+ */
+async function writeLog(entry) {
+  const doc = {
+    at: Date.now(),
+    action: String(entry.action || '').slice(0, 40),
+    result: String(entry.result || 'ok').slice(0, 12),
+    ip: String(entry.ip || '').slice(0, 60),
+    target: String(entry.target || '').slice(0, 80),
+    detail: String(entry.detail || '').slice(0, 300),
+    ua: String(entry.ua || '').slice(0, 120)
+  }
+  try {
+    await addWithEnsure(LOG_COLL, doc)
+  } catch (e) {
+    console.warn('[admin-api] 审计日志写入失败：', e.message)
+  }
+}
+
+// 日志超量时淘汰最旧的（在「看日志」时顺手做，不影响写路径）
+async function pruneLogs() {
+  try {
+    const c = await db.collection(LOG_COLL).count()
+    const total = Number((c && c.total) || 0)
+    if (total <= LOG_KEEP + 100) return 0
+    const over = total - LOG_KEEP
+    const old = await db.collection(LOG_COLL).orderBy('at', 'asc').limit(Math.min(over, 200)).get()
+    const ids = ((old && old.data) || []).map(function (d) { return d._id })
+    if (!ids.length) return 0
+    await db.collection(LOG_COLL).where({ _id: db.command.in(ids) }).remove()
+    return ids.length
+  } catch (e) {
+    return 0
+  }
 }
 
 // 白名单过滤 + 校验；抛错即返回给前端
@@ -156,27 +430,233 @@ function pickPatch(patch) {
   return data
 }
 
+// 新口令强度校验：返回空串表示通过，否则返回给用户看的原因
+function checkNewPwd(pwd, oldPwd) {
+  const p = String(pwd || '')
+  if (p.length < MIN_PWD_LEN) return '新口令至少 ' + MIN_PWD_LEN + ' 位'
+  if (!/[A-Za-z]/.test(p) || !/\d/.test(p)) return '新口令要同时包含字母和数字'
+  if (p === String(oldPwd || '')) return '新口令不能和当前口令一样'
+  if (WEAK_PWDS.indexOf(p.toLowerCase()) >= 0) return '这个口令太常见了，换一个'
+  if (/^(.)\1+$/.test(p)) return '新口令不能是同一个字符重复'
+  return ''
+}
+
 async function handleAction(event) {
   const action = String(event.action || '')
 
   try {
     // ---------- 连通性探测（不需要口令，只回版本信息） ----------
     if (action === 'ping') {
-      return { code: 0, data: { env: ENV_ID, api: 'admin-api', http: true, time: Date.now() } }
-    }
-
-    // ---------- 登录 ----------
-    if (action === 'login') {
-      const pwd = await getAdminPwd()
-      if (String(event.password || '') !== pwd) {
-        return { code: 401, msg: '口令不正确' }
+      return {
+        code: 0,
+        data: {
+          env: ENV_ID, api: 'admin-api', http: true, sec: 2,
+          ttl: TOKEN_TTL_MS, minPwdLen: MIN_PWD_LEN,
+          time: Date.now()
+        }
       }
-      return { code: 0, data: { token: sign(pwd), env: cloud.DYNAMIC_CURRENT_ENV } }
     }
 
-    // 以下动作全部需要 token
-    if (!await authed(event)) {
-      return { code: 401, msg: '登录已失效，请重新输入口令' }
+    // ---------- 登录（带失败限流 + 审计） ----------
+    if (action === 'login') {
+      const ip = ipOf(event)
+      const ua = ((event.headers || {})['user-agent'] || (event.headers || {})['User-Agent'] || '')
+
+      const g = await guardState(ip)
+      if (g.locked) {
+        const min = Math.max(1, Math.ceil(g.retryAfter / 60))
+        return {
+          code: 429,
+          msg: '尝试次数过多，已锁定，请 ' + min + ' 分钟后再试',
+          data: { retryAfter: g.retryAfter, scope: g.scope }
+        }
+      }
+
+      if (!await verifyPassword(event.password)) {
+        const st = await guardFail(ip)
+        await writeLog({ action: 'login', result: 'fail', ip: ip, ua: ua, detail: '口令错误' })
+        if (st.lockedUntil || st.globalLockedUntil) {
+          const sec = st.retryAfter || st.globalRetryAfter
+          const min = Math.max(1, Math.ceil(sec / 60))
+          return {
+            code: 429,
+            msg: '口令错误次数过多，已锁定 ' + min + ' 分钟',
+            data: { retryAfter: sec, fails: st.fails, scope: st.lockedUntil ? 'ip' : 'global' }
+          }
+        }
+        const remain = Math.max(0, FAIL_THRESHOLD - st.fails)
+        return {
+          code: 401,
+          msg: remain > 0 ? '口令不正确，还可尝试 ' + remain + ' 次' : '口令不正确',
+          data: { fails: st.fails, remain: remain }
+        }
+      }
+
+      await guardReset(ip)
+      const cfg = await loadCfg()
+      const tk = await mintToken(cfg)
+      await writeLog({ action: 'login', result: 'ok', ip: ip, ua: ua, detail: pwdIsWeak(cfg) ? '使用默认口令' : '' })
+      return {
+        code: 0,
+        data: {
+          token: tk.token,
+          expiresAt: tk.expiresAt,
+          ttl: tk.ttl,
+          version: tk.version,
+          weak: tk.weak,
+          env: cloud.DYNAMIC_CURRENT_ENV
+        }
+      }
+    }
+
+    // 以下动作全部需要有效 token
+    const auth = await checkToken(event)
+    if (!auth.ok) {
+      return { code: 401, msg: auth.msg || '登录已失效，请重新输入口令', data: { relock: true } }
+    }
+    const ip = ipOf(event)
+    const ua = ((event.headers || {})['user-agent'] || (event.headers || {})['User-Agent'] || '')
+
+    // ---------- 安全状态（给「安全中心」页签用） ----------
+    if (action === 'securityStatus') {
+      const cfg = await loadCfg()
+      const st = await guardState(ip)
+      let logCount = 0
+      let lastFail = null
+      try {
+        const c = await db.collection(LOG_COLL).count()
+        logCount = Number((c && c.total) || 0)
+      } catch (e) {}
+      try {
+        const f = await db.collection(LOG_COLL)
+          .where({ action: 'login', result: 'fail' })
+          .orderBy('at', 'desc').limit(1).get()
+        lastFail = ((f && f.data) || [])[0] || null
+      } catch (e) {}
+
+      return {
+        code: 0,
+        data: {
+          weak: pwdIsWeak(cfg),
+          pwdSetAt: Number(cfg.adminPwdAt || 0),
+          expiresAt: auth.expiresAt,
+          remainMs: auth.remainMs,
+          nearExpire: !!auth.nearExpire,
+          ttl: TOKEN_TTL_MS,
+          tokenVersion: Number(cfg.tokenVersion || 0),
+          locked: !!st.locked,
+          lockRemain: st.retryAfter || 0,
+          fails: st.fails || 0,
+          threshold: FAIL_THRESHOLD,
+          minPwdLen: MIN_PWD_LEN,
+          logCount: logCount,
+          lastFail: lastFail ? { at: lastFail.at, ip: lastFail.ip } : null,
+          ip: ip
+        }
+      }
+    }
+
+    // ---------- 修改口令（改完旧 token 全部作废，换新 token） ----------
+    if (action === 'changePassword') {
+      const oldP = String(event.oldPassword || '')
+      const newP = String(event.newPassword || '')
+
+      if (!await verifyPassword(oldP)) {
+        const st = await guardFail(ip)
+        await writeLog({ action: 'changePassword', result: 'fail', ip: ip, ua: ua, detail: '当前口令错误' })
+        return {
+          code: 401,
+          msg: '当前口令不正确' + (st.lockedUntil ? '，已临时锁定' : ''),
+          data: { fails: st.fails, retryAfter: st.retryAfter }
+        }
+      }
+
+      const bad = checkNewPwd(newP, oldP)
+      if (bad) return { code: 400, msg: bad }
+
+      const cfg = await loadCfg()
+      const salt = crypto.randomBytes(16).toString('hex')
+      const patch = {
+        adminPasswordHash: scryptHex(newP, salt),
+        adminPwdSalt: salt,
+        adminPwdAt: Date.now(),
+        adminPassword: '',   // 清掉可能残留的明文
+        tokenVersion: Number(cfg.tokenVersion || 0) + 1,
+        updateTime: db.serverDate()
+      }
+      try {
+        if (cfg._id) await db.collection('config').doc(cfg._id).update({ data: patch })
+        else await addWithEnsure('config', Object.assign({ createTime: db.serverDate() }, patch))
+      } catch (e) {
+        return { code: 500, msg: '写入失败：' + e.message }
+      }
+
+      await guardReset(ip)
+      const tk = await mintToken(await loadCfg())
+      await writeLog({ action: 'changePassword', result: 'ok', ip: ip, ua: ua, detail: '口令已更新，其它会话失效' })
+      return {
+        code: 0,
+        msg: '口令已更新，其它会话全部失效',
+        data: { token: tk.token, expiresAt: tk.expiresAt, weak: false }
+      }
+    }
+
+    // ---------- 全部下线（版本号 +1，所有旧 token 立刻失效） ----------
+    if (action === 'revokeAll') {
+      const cfg = await loadCfg()
+      const patch = { tokenVersion: Number(cfg.tokenVersion || 0) + 1, updateTime: db.serverDate() }
+      try {
+        if (cfg._id) await db.collection('config').doc(cfg._id).update({ data: patch })
+        else await addWithEnsure('config', Object.assign({ createTime: db.serverDate() }, patch))
+      } catch (e) {
+        return { code: 500, msg: '写入失败：' + e.message }
+      }
+
+      const tk = await mintToken(await loadCfg())
+      await writeLog({ action: 'revokeAll', result: 'ok', ip: ip, ua: ua, detail: '其余会话已强制下线' })
+      return {
+        code: 0,
+        msg: '其它会话已全部下线，当前会话保持登录',
+        data: { token: tk.token, expiresAt: tk.expiresAt }
+      }
+    }
+
+    // ---------- 退出（token 是签名令牌，服务端只记一笔，客户端自己清） ----------
+    if (action === 'logout') {
+      await writeLog({ action: 'logout', result: 'ok', ip: ip, ua: ua })
+      return { code: 0, msg: '已退出' }
+    }
+
+    // ---------- 审计日志 ----------
+    if (action === 'logs') {
+      const limit = Math.min(LOG_LIST_MAX, Math.max(1, Number(event.limit) || 60))
+      let list = []
+      try {
+        const r = await db.collection(LOG_COLL).orderBy('at', 'desc').limit(limit).get()
+        list = (r && r.data) || []
+      } catch (e) {
+        try {
+          const r2 = await db.collection(LOG_COLL).limit(limit).get()
+          list = ((r2 && r2.data) || [])
+            .sort(function (a, b) { return (b.at || 0) - (a.at || 0) })
+            .slice(0, limit)
+        } catch (e2) { list = [] }
+      }
+      const pruned = await pruneLogs()
+      return { code: 0, data: { list: list, keep: LOG_KEEP, pruned: pruned } }
+    }
+
+    // ---------- 清空日志 ----------
+    if (action === 'clearLogs') {
+      let removed = 0
+      try {
+        const r = await db.collection(LOG_COLL).where({ at: db.command.gte(0) }).remove()
+        removed = Number((r && r.stats && r.stats.removed) || 0)
+      } catch (e) {
+        return { code: 500, msg: '清空失败：' + e.message }
+      }
+      await writeLog({ action: 'clearLogs', result: 'ok', ip: ip, ua: ua, detail: '清空 ' + removed + ' 条' })
+      return { code: 0, msg: '日志已清空', removed: removed }
     }
 
     // ---------- 网页后台上传（base64 → 云存储） ----------
@@ -199,6 +679,7 @@ async function handleAction(event) {
       }
 
       const up = await cloud.uploadFile({ cloudPath: cloudPath, fileContent: buf })
+      await writeLog({ action: 'upload', ip: ip, ua: ua, target: cloudPath, detail: (buf.length / 1024).toFixed(0) + ' KB' })
       return {
         code: 0,
         data: { fileID: up.fileID, size: buf.length, cloudPath: cloudPath }
@@ -231,6 +712,7 @@ async function handleAction(event) {
       })
       const f = ((res && res.fileList) || [])[0] || {}
       if (f.status !== 0) return { code: 500, msg: '删除失败：' + (f.errMsg || '未知原因') }
+      await writeLog({ action: 'deleteFile', ip: ip, ua: ua, target: fileID.replace(CLOUD_PREFIX, '') })
       return { code: 0, msg: '已删除', fileID: fileID }
     }
 
@@ -321,9 +803,14 @@ async function handleAction(event) {
           source: 'admin-web'
         }, data)
         await db.collection('characters').add({ data: doc })
+        await writeLog({ action: 'saveChar', ip: ip, ua: ua, target: id, detail: '新建 ' + (data.name || id) })
         return { code: 0, msg: '已新建角色', created: true }
       }
       await db.collection('characters').doc(id).update({ data: data })
+      await writeLog({
+        action: 'saveChar', ip: ip, ua: ua, target: id,
+        detail: '更新字段：' + Object.keys(data).filter(function (k) { return k !== 'updateTime' }).join(',')
+      })
       return { code: 0, msg: '已保存', updated: true }
     }
 
@@ -338,6 +825,7 @@ async function handleAction(event) {
         return { removed: 0, err: e }
       })
       if (res.err) return { code: 500, msg: '删除失败：' + res.err.message }
+      await writeLog({ action: 'deleteChar', ip: ip, ua: ua, target: id, detail: '删除角色条目' })
       return { code: 0, msg: '已删除', removed: res.removed || 0 }
     }
 
@@ -453,6 +941,7 @@ async function handleAction(event) {
         return { err: e }
       })
       if (res && res.err) return { code: 500, msg: '写入失败：' + res.err.message }
+      await writeLog({ action: 'auditFix', ip: ip, ua: ua, target: col + '/' + id + '.' + field, detail: value + ' → cloud://' })
       return { code: 0, msg: '已修复', from: value, to: fileID, updated: (res && res.stats && res.stats.updated) || 0 }
     }
 
@@ -463,13 +952,27 @@ async function handleAction(event) {
   }
 }
 
-// CORS 头：后台可能是本地文件（file://）或任意域名，这里放开读权限
-const CORS = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Max-Age': '86400'
+// 允许跨域调用本接口的来源。命中的才回 ACAO 头，其余来源浏览器读不到响应
+function isAllowedOrigin(origin) {
+  const o = String(origin || '')
+  if (!o) return false
+  if (o === 'null') return true   // 本地双击打开（file://）时浏览器给的就是 null
+  return CORS_ORIGIN_RULES.some(function (re) { return re.test(o) })
+}
+
+function corsHeaders(origin) {
+  const h = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer'
+  }
+  if (origin && isAllowedOrigin(origin)) h['Access-Control-Allow-Origin'] = origin
+  return h
 }
 
 /**
@@ -482,8 +985,21 @@ exports.main = async (event, context) => {
   const isHttp = !!(event.httpMethod || event.requestContext || typeof event.body === 'string')
   if (!isHttp) return handleAction(event)
 
+  const headers = event.headers || {}
+  const origin = headers.origin || headers.Origin || ''
+  const hdrs = corsHeaders(origin)
+
   const method = String(event.httpMethod || 'POST').toUpperCase()
-  if (method === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' }
+  if (method === 'OPTIONS') return { statusCode: 204, headers: hdrs, body: '' }
+
+  // 非白名单来源直接拒绝写操作前的读取，避免被第三方站点借用浏览器身份
+  if (origin && !isAllowedOrigin(origin)) {
+    return {
+      statusCode: 403,
+      headers: hdrs,
+      body: JSON.stringify({ code: 403, msg: '来源不在白名单：' + String(origin).slice(0, 80) })
+    }
+  }
 
   let payload = {}
   try {
@@ -491,9 +1007,15 @@ exports.main = async (event, context) => {
     if (event.isBase64Encoded) raw = Buffer.from(raw, 'base64').toString('utf8')
     payload = JSON.parse(raw)
   } catch (e) {
-    return { statusCode: 200, headers: CORS, body: JSON.stringify({ code: 400, msg: '请求体不是合法 JSON' }) }
+    return { statusCode: 200, headers: hdrs, body: JSON.stringify({ code: 400, msg: '请求体不是合法 JSON' }) }
+  }
+
+  // 把网络层信息透给业务（限流按 IP、日志记 UA）
+  payload.headers = headers
+  if (!payload.ip && event.requestContext && event.requestContext.sourceIp) {
+    payload.requestContext = event.requestContext
   }
 
   const result = await handleAction(payload)
-  return { statusCode: 200, headers: CORS, body: JSON.stringify(result) }
+  return { statusCode: 200, headers: hdrs, body: JSON.stringify(result) }
 }

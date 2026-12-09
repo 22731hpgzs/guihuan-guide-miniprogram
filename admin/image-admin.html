@@ -4,9 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>归环攻略组 · 运营后台</title>
+<!-- 内容安全策略：只允许加载本站脚本样式与云开发接口，挡住外部脚本注入（CSP 用 meta 声明时 frame-ancestors 不生效） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.tcloudbase.com https://*.tcb.qcloud.la https://www.workbuddy.cn; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%E5%BD%92%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="char-editor.css">
 <link rel="stylesheet" href="audit.css">
+<link rel="stylesheet" href="security.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -302,7 +306,14 @@ details[open] summary { margin-bottom: 10px; }
     <button class="tab active" data-tab="images">图片上传<span class="tab-badge">按命名规则自动落库</span></button>
     <button class="tab" data-tab="chars">角色词条<span class="tab-badge">同小程序内编辑能力</span></button>
     <button class="tab" data-tab="audit">数据体检<span class="tab-badge">查坏图 / 一键修</span></button>
+    <button class="tab" data-tab="security">安全<span class="tab-badge">口令 / 会话 / 日志</span></button>
   </nav>
+
+  <div class="sec-banner" id="weakBar" hidden>
+    <b>正在使用默认口令</b>
+    <span>任何人猜到默认口令都能进后台，建议立刻改成自己的。</span>
+    <button class="sec-banner-btn" id="weakBarBtn">去修改</button>
+  </div>
 
   <main id="pane-images">
     <div style="display:flex;flex-direction:column;gap:16px;">
@@ -492,10 +503,114 @@ details[open] summary { margin-bottom: 10px; }
       </div>
     </section>
   </main>
+
+  <main id="pane-security" hidden>
+    <section class="glass panel sec-panel">
+      <div class="panel-title">安全中心</div>
+
+      <div class="sec-cards" id="secCards"></div>
+
+      <div class="sec-cols">
+        <div class="sec-block">
+          <div class="sec-h">修改管理口令</div>
+          <div class="sec-desc">口令以 scrypt 加盐哈希存云端，库里看不到明文。改完所有其它会话立即失效，本页自动换成新凭证。</div>
+          <label class="sec-label">当前口令
+            <input type="password" id="secOld" autocomplete="current-password" spellcheck="false">
+          </label>
+          <label class="sec-label">新口令
+            <input type="password" id="secNew" autocomplete="new-password" spellcheck="false" placeholder="至少 10 位，含字母和数字">
+          </label>
+          <label class="sec-label">确认新口令
+            <input type="password" id="secNew2" autocomplete="new-password" spellcheck="false">
+          </label>
+          <div class="sec-strength" id="secStrength"><i></i><i></i><i></i><span>至少 10 位，含字母和数字</span></div>
+          <div class="sec-tip" id="secPwdTip"></div>
+          <div class="sec-actions">
+            <button class="btn-primary" id="secSavePwd">保存新口令</button>
+          </div>
+        </div>
+
+        <div class="sec-block">
+          <div class="sec-h">当前会话</div>
+          <div class="sec-rows" id="secSession"></div>
+          <div class="sec-actions">
+            <button class="btn-ghost" id="secRevoke">其它会话全部下线</button>
+            <button class="btn-ghost danger" id="secLogout">退出登录</button>
+          </div>
+          <div class="sec-desc">令牌是带签名的字符串（<code>过期时间.签名</code>），服务端不存明文也不存会话表；「全部下线」通过把令牌版本 +1 让旧令牌一次性作废。</div>
+        </div>
+      </div>
+
+      <div class="sec-block">
+        <div class="sec-h">安全体检</div>
+        <div class="sec-checks" id="secChecks"></div>
+      </div>
+
+      <div class="sec-block">
+        <div class="sec-h">操作日志 <span class="sec-count" id="secLogCount">—</span></div>
+        <div class="sec-actions">
+          <button class="btn-ghost" id="secReload">刷新</button>
+          <button class="btn-ghost danger" id="secClearLog">清空日志</button>
+        </div>
+        <div class="sec-log-wrap">
+          <table class="sec-table">
+            <thead>
+              <tr>
+                <th style="width:128px">时间</th>
+                <th style="width:110px">动作</th>
+                <th style="width:66px">结果</th>
+                <th style="width:120px">来源 IP</th>
+                <th style="width:200px">对象</th>
+                <th>说明</th>
+              </tr>
+            </thead>
+            <tbody id="secLogBody"></tbody>
+          </table>
+        </div>
+        <div class="sec-empty" id="secLogEmpty">还没有日志</div>
+        <div class="hint">
+          记录登录（含失败）、改口令、全部下线、上传、删除文件、保存/删除角色、修复图片路径。
+          只记元信息，不记口令与内容正文。
+        </div>
+      </div>
+
+      <div class="sec-block" id="secCloudBlock">
+        <div class="sec-h">云服务 · 云端操作日志 <span class="sec-count" id="secCloudCount">—</span></div>
+        <div class="sec-cloud-state" id="secCloudState">正在检测云服务…</div>
+        <div class="sec-actions">
+          <button class="btn-ghost" id="secCloudReload">刷新云端</button>
+          <button class="btn-ghost" id="secCloudSync">同步现有日志到云端</button>
+        </div>
+        <div class="sec-log-wrap">
+          <table class="sec-table">
+            <thead>
+              <tr>
+                <th style="width:150px">时间</th>
+                <th style="width:110px">动作</th>
+                <th style="width:66px">结果</th>
+                <th style="width:120px">来源</th>
+                <th>说明</th>
+              </tr>
+            </thead>
+            <tbody id="secCloudBody"></tbody>
+          </table>
+        </div>
+        <div class="sec-empty" id="secCloudEmpty">还没有云端记录</div>
+        <div class="hint">
+          数据存放在 WorkBuddy 云数据库 <code>ops_audit_log</code>，行级安全策略只开放<b>读取与追加写入</b>，不开放修改和删除。
+          口令、IP 与内容正文都不会写入云端。
+        </div>
+      </div>
+    </section>
+  </main>
 </div>
 
 <div id="toast"></div>
 
+<!-- 云服务 SDK（IIFE global，随站点一起发布，不依赖外部 CDN） -->
+<script src="workbuddy-cloud-sdk.js"></script>
+<script src="cloud-config.js"></script>
+<script src="cloud-sync.js"></script>
 <script src="char-editor.js"></script>
 <script>
 (function () {
@@ -1073,8 +1188,10 @@ details[open] summary { margin-bottom: 10px; }
     $('pane-images').hidden = name !== 'images';
     $('pane-chars').hidden = name !== 'chars';
     $('pane-audit').hidden = name !== 'audit';
+    $('pane-security').hidden = name !== 'security';
     if (name === 'chars' && window.CharEditor) window.CharEditor.onShow();
     if (name === 'audit' && window.AuditPanel) window.AuditPanel.onShow();
+    if (name === 'security' && window.SecurityPanel) window.SecurityPanel.onShow();
     if (name === 'images') refreshBindList();
   }
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -1091,16 +1208,63 @@ details[open] summary { margin-bottom: 10px; }
     copyText: copyText,
     onConnect: function (fn) { connectHooks.push(fn); },
     connect: connect,
+    // 统一接口：自动带 token，401 自动退回门禁
+    api: apiCall,
+    setToken: writeToken,
+    readToken: readToken,
+    clearToken: clearToken,
+    setWeak: setWeak,
+    switchTab: switchTab,
+    // WorkBuddy 云服务接入层（window.CloudSync）
+    cloud: window.CloudSync || null,
+    // 主动退出：清凭证并上锁
+    logout: function () { clearToken(); showLock('已退出，请重新输入口令'); },
     // token 失效时由子模块调用，重新上锁要求输入口令
     relock: function (msg) { clearToken(); showLock(msg || '登录已失效，请重新输入口令'); }
   };
 
   /* ---------- 全页口令门禁 ---------- */
-  function writeToken(tk) {
-    try { sessionStorage.setItem(TOKEN_KEY, tk || '') } catch (e) {}
+  var EXP_KEY = 'gh_admin_exp';
+
+  function writeToken(tk, exp) {
+    try {
+      sessionStorage.setItem(TOKEN_KEY, tk || '');
+      if (exp) sessionStorage.setItem(EXP_KEY, String(exp));
+      else sessionStorage.removeItem(EXP_KEY);
+    } catch (e) {}
+  }
+  function readExp() {
+    try { return Number(sessionStorage.getItem(EXP_KEY) || 0) } catch (e) { return 0 }
   }
   function clearToken() {
-    try { sessionStorage.removeItem(TOKEN_KEY) } catch (e) {}
+    try {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(EXP_KEY);
+    } catch (e) {}
+  }
+
+  // 统一接口调用：自动带 token、401 统一退回门禁、白名单错误直接抛给调用方
+  function apiCall(action, data) {
+    var baseUrl = (($('apiUrl') || {}).value || '').trim().replace(/\/+$/, '');
+    var payload = Object.assign({ action: action, token: readToken() }, data || {});
+    return post(baseUrl, payload).then(function (r) {
+      if (r && r.code === 401) {
+        clearToken();
+        showLock(r.msg || '会话已失效，请重新输入口令');
+        throw new Error(r.msg || '未登录');
+      }
+      if (r && r.code === 429) {
+        throw new Error(r.msg || '尝试过于频繁，请稍后再试');
+      }
+      if (!r || r.code !== 0) throw new Error((r && r.msg) || ('接口错误 ' + (r && r.code)));
+      return r.data;
+    });
+  }
+
+  // 默认口令横幅
+  function setWeak(on) {
+    var bar = $('weakBar');
+    if (bar) bar.hidden = !on;
   }
 
   function lockTip(msg, isErr) {
@@ -1132,8 +1296,7 @@ details[open] summary { margin-bottom: 10px; }
   }
 
   // 口令校验：先确保接口可用，再换 token；成功后放行并自动连接
-  var lockFails = 0;              // 连续失败次数
-  var lockCooldownUntil = 0;      // 冷却截止时间戳
+  var lockCooldownUntil = 0;      // 冷却截止时间戳（服务端锁定时的本地倒计时）
   var lockTimer = null;
 
   function startCooldown(sec) {
@@ -1177,14 +1340,26 @@ details[open] summary { margin-bottom: 10px; }
     lockTip('正在校验…');
 
     post(baseUrl, { action: 'login', password: pwd }).then(function (r) {
+      // 服务端限流：锁定期内直接给出剩余秒数并倒计时，不再让用户白试
+      if (r && r.code === 429) {
+        lockTip(r.msg || '尝试次数过多，请稍后再试', true);
+        startCooldown(Math.min(Number((r.data && r.data.retryAfter) || 60), 3600));
+        return;
+      }
       if (!r || r.code !== 0 || !r.data || !r.data.token) {
         throw new Error((r && r.msg) || '口令不正确');
       }
-      lockFails = 0;
-      writeToken(r.data.token);
+      writeToken(r.data.token, r.data.expiresAt);
+      setWeak(!!r.data.weak);
       $('lockPwd').value = '';
       hideLock();
-      toast('口令验证通过');
+      toast(r.data.weak ? '口令验证通过（正在使用默认口令，建议尽快修改）' : '口令验证通过');
+
+      // 写一条云端审计日志（不阻塞进入后台；本地预览模式会给出明确原因）
+      if (window.CloudSync) {
+        window.CloudSync.log({ action: 'login', result: 'ok', detail: '进入运营后台', target: 'web' })
+          .catch(function (e) { console.warn('[cloud]', (e && e.message) || e); });
+      }
 
       // 已连接就直接刷新各模块，否则先连接
       if (state.connected && state.app) {
@@ -1196,17 +1371,8 @@ details[open] summary { margin-bottom: 10px; }
       var msg = (e && e.message) || String(e);
       if (/连不上接口|NetworkError|Failed to fetch/i.test(msg)) {
         lockTip('连不上接口，检查网络后重试', true);
-      } else if (/口令|密码/.test(msg)) {
-        // 口令错：累计次数，连续 3 次冷却 10 秒
-        lockFails++;
-        if (lockFails >= 3) {
-          lockFails = 0;
-          lockTip('连续输错 3 次，请 10 秒后再试', true);
-          startCooldown(10);
-          return;
-        }
-        lockTip('口令不正确，还可尝试 ' + (3 - lockFails) + ' 次', true);
       } else {
+        // 服务端已经算好了「还可尝试 N 次」或锁定提示，直接展示
         lockTip(msg, true);
       }
     }).then(function () {
@@ -1225,23 +1391,36 @@ details[open] summary { margin-bottom: 10px; }
     $('lockPwd').addEventListener('input', function () { lockTip(''); });
   }
 
-  // 启动：有 token 先验证一次（可能口令被改过），通过则免输
+  if ($('weakBarBtn')) {
+    $('weakBarBtn').addEventListener('click', function () { switchTab('security'); });
+  }
+
+  // 启动：有 token 先验证一次（可能口令被改过 / 会话已过期），通过则免输
   (function bootGate() {
     var tk = readToken();
     if (!tk) { showLock(); return; }
 
+    // 本地就知道过期的，直接要求重新输入，省一次请求
+    var exp = readExp();
+    if (exp && exp <= Date.now()) {
+      clearToken();
+      showLock('会话已过期，请重新输入口令');
+      return;
+    }
+
     var baseUrl = ($('apiUrl').value || '').trim().replace(/\/+$/, '');
     post(baseUrl, { action: 'ping' }).then(function (r) {
       if (!r || r.code !== 0) throw new Error('接口异常');
-      return post(baseUrl, { action: 'overview', token: tk });
+      return post(baseUrl, { action: 'securityStatus', token: tk });
     }).then(function (r) {
       if (r && r.code === 0) {
         hideLock();
+        setWeak(!!(r.data && r.data.weak));
         connect();
       } else {
-        // token 已失效（口令被改过），要求重新输入
+        // token 已失效（口令被改过 / 全部下线过），要求重新输入
         clearToken();
-        showLock('登录已失效，请重新输入口令');
+        showLock((r && r.msg) || '登录已失效，请重新输入口令');
       }
     }).catch(function (e) {
       clearToken();
@@ -1253,5 +1432,6 @@ details[open] summary { margin-bottom: 10px; }
 })();
 </script>
 <script src="audit-panel.js"></script>
+<script src="security-panel.js"></script>
 </body>
 </html>

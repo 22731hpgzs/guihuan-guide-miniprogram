@@ -1,0 +1,157 @@
+/**
+ * 云服务接入层 —— 把运营后台「操作日志 / 安全审计」持久化到 WorkBuddy 云数据库
+ *
+ * 形式：IIFE global（WorkBuddyCloud），与页面同目录一起发布。
+ * 客户端只初始化一次，所有模块复用同一个实例；配置一律取自 window.CLOUD_PUBLIC_CONFIG。
+ * 业务数据（角色、图片）仍在原有 CloudBase 后端，这里只做审计日志的云端落库，互不影响。
+ *
+ * 失败策略：任何一步失败都抛出可读中文错误，绝不静默吞掉，也不降级到 localStorage。
+ */
+(function () {
+  'use strict';
+
+  var CFG = window.CLOUD_PUBLIC_CONFIG || {};
+  var TABLE = 'ops_audit_log';
+  var S = { client: null, ready: false, reason: '' };
+
+  function sameOrigin() {
+    try {
+      var u = new URL(CFG.endpoint, window.location.href);
+      return u.origin === window.location.origin;
+    } catch (e) { return false; }
+  }
+
+  function init() {
+    if (S.ready) return true;
+    if (!window.WorkBuddyCloud || typeof window.WorkBuddyCloud.createWorkBuddyCloud !== 'function') {
+      S.reason = '云服务组件未加载';
+      return false;
+    }
+    if (!CFG.endpoint || !CFG.publishableKey) {
+      S.reason = '缺少云服务公开配置';
+      return false;
+    }
+    // 服务端做精确 Origin 校验，本地 localhost 预览必然被拒，直接说明而不是发无效请求
+    if (!sameOrigin()) {
+      S.reason = '本地预览模式：云服务需从发布域名 ' + CFG.endpoint + ' 访问';
+      return false;
+    }
+    try {
+      S.client = window.WorkBuddyCloud.createWorkBuddyCloud({
+        endpoint: CFG.endpoint,
+        oauthRelayBaseUrl: CFG.oauthRelayBaseUrl,
+        publishableKey: CFG.publishableKey
+      });
+      S.ready = true;
+      S.reason = '';
+      return true;
+    } catch (e) {
+      S.reason = '云服务初始化失败：' + ((e && e.message) || e);
+      return false;
+    }
+  }
+
+  function explain(e) {
+    var msg = (e && (e.message || e.errMsg)) || String(e || '未知错误');
+    var code = String((e && e.code) || '');
+    if (code === '42P01') return '云端数据表不存在，请先在云服务里建表';
+    if (code === '42501') return '没有云端读写权限（RLS 拒绝）';
+    if (code === '23505') return '这条日志已在云端，无需重复同步';
+    if (/401|credential|MISSING_CREDENTIALS/i.test(msg + code)) return '云服务凭证被拒绝，请联系平台';
+    if (/origin|forbidden|403/i.test(msg)) return '来源域名与云服务预留域名不匹配';
+    if (/Failed to fetch|NetworkError|load failed|Network request/i.test(msg)) return '连不上云服务，检查网络后重试';
+    return msg;
+  }
+
+  // 把 { data, error } 信封转成抛错；PostgREST builder 是 thenable，可直接 Promise.resolve
+  function unwrap(r) {
+    if (r && r.error) {
+      var e = new Error(explain(r.error));
+      e.code = r.error.code;
+      throw e;
+    }
+    return r ? r.data : null;
+  }
+
+  function norm(x) {
+    return {
+      action: String(x.action || 'event').slice(0, 60),
+      result: String(x.result || 'ok').slice(0, 20),
+      detail: String(x.detail || '').slice(0, 500),
+      target: String(x.target || '').slice(0, 200),
+      source: String(x.source || 'web')
+    };
+  }
+
+  function status() {
+    return { ready: S.ready, reason: S.reason, endpoint: CFG.endpoint || '', table: TABLE };
+  }
+
+  /** 追加一条云端审计日志，返回写入后的行 */
+  function log(entry) {
+    if (!init()) return Promise.reject(new Error(S.reason));
+    var row = norm(entry || {});
+    return Promise.resolve(
+      S.client.database.from(TABLE).insert(row).select()
+    ).then(unwrap).then(function (d) {
+      var arr = Array.isArray(d) ? d : [];
+      if (!arr.length) throw new Error('云端未返回写入结果，可能是权限被拒');
+      return arr[0];
+    }).catch(function (e) {
+      throw new Error('云日志写入失败：' + explain(e));
+    });
+  }
+
+  /** 读取最近云端日志 */
+  function list(limit) {
+    if (!init()) return Promise.reject(new Error(S.reason));
+    var n = Math.max(1, Math.min(Number(limit) || 30, 100));
+    return Promise.resolve(
+      S.client.database.from(TABLE)
+        .select('id, action, result, detail, target, source, origin_id, created_at')
+        .order('created_at', { ascending: false })
+        .limit(n)
+    ).then(unwrap).then(function (d) {
+      return Array.isArray(d) ? d : [];
+    }).catch(function (e) {
+      throw new Error('云日志读取失败：' + explain(e));
+    });
+  }
+
+  // 内容哈希：同一条本地日志每次算出的 id 相同，重复点「同步」不会产生重复行
+  function hashId(s) {
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return 'cb-' + h.toString(36);
+  }
+
+  /** 把 CloudBase 侧已有审计日志同步到云数据库（幂等） */
+  function sync(rows) {
+    if (!init()) return Promise.reject(new Error(S.reason));
+    return list(100).then(function (existing) {
+      var seen = {};
+      existing.forEach(function (r) { if (r.origin_id) seen[r.origin_id] = 1; });
+
+      var batch = (rows || []).slice(0, 100).map(function (x) {
+        var oid = hashId([x.action, x.result, x.target, x.detail, x.at].join('|'));
+        var row = norm(x);
+        row.origin_id = oid;
+        row.source = 'cloudbase-sync';
+        return { oid: oid, row: row };
+      }).filter(function (it) { return !seen[it.oid]; })
+        .map(function (it) { return it.row; });
+
+      if (!batch.length) return { inserted: 0, total: (rows || []).length };
+      return Promise.resolve(
+        S.client.database.from(TABLE).insert(batch)
+      ).then(unwrap).then(function () {
+        return { inserted: batch.length, total: (rows || []).length };
+      }).catch(function (e) {
+        throw new Error('同步失败：' + explain(e));
+      });
+    });
+  }
+
+  window.CloudSync = { status: status, log: log, list: list, sync: sync, table: TABLE };
+  init();
+})();
