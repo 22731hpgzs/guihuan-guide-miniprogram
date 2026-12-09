@@ -401,7 +401,20 @@ function pickPatch(patch) {
     if (patch[k] === undefined) return
     if (!Array.isArray(patch[k])) throw new Error('字段 ' + k + ' 必须是数组')
     if (patch[k].length > 30) throw new Error('字段 ' + k + ' 条目过多（上限 30）')
-    data[k] = patch[k].map(function (v) { return String(v || '').trim() }).filter(Boolean)
+    if (k === 'positions') {
+      // positions 是对象数组 [{school, position, via}]（「定位切换」表格），
+      // 早期统一 String(v) 会把对象写成 "[object Object]" 存进库，必须按对象处理。
+      data[k] = patch[k].map(function (v) {
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+        return {
+          school: String(v.school || '').trim().slice(0, 60),
+          position: String(v.position || '').trim().slice(0, 60),
+          via: String(v.via || '').trim().slice(0, 100)
+        }
+      }).filter(function (v) { return v && v.school })
+    } else {
+      data[k] = patch[k].map(function (v) { return String(v || '').trim() }).filter(Boolean)
+    }
   })
   if (patch.guide !== undefined) {
     if (!patch.guide || typeof patch.guide !== 'object' || Array.isArray(patch.guide)) {

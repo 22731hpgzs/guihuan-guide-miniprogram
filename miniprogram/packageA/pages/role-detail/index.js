@@ -123,6 +123,9 @@ Page({
         this.applyMock(id)
       }
     }).catch((err) => {
+      // 云端不可用时优先用列表页缓存的角色，仍显示正确的人，而不是别人的资料
+      const cached = this.fromListCache(id)
+      if (cached) { this.applyChar(cached); return }
       // 任务28：真实网络异常且本地未命中 → 网络异常态（含重试按钮）
       if (util.isNetworkError(err)) {
         this.setData({ status: 'error' })
@@ -156,9 +159,25 @@ Page({
     this.loadCharacter(this.data.char ? this.data.char._id : this._lastId)
   },
 
+  // 兜底：只按 id 找本地 MOCK / 列表缓存。
+  // 绝不回退到 MOCK.characters[0] —— 那会把「查不到」伪装成「归还者」，
+  // 后台新建的角色、云端新增角色（如艾丽卡）点进去就会张冠李戴显示别人的资料。
   applyMock(id) {
-    const char = MOCK.characters.find(c => c._id === id) || MOCK.characters[0]
-    this.applyChar(char)
+    const local = MOCK.characters.find(c => c._id === id) ||
+                  (MOCK.upPool || []).find(c => c._id === id)
+    if (local) { this.applyChar(local); return }
+    const cached = this.fromListCache(id)
+    if (cached) { this.applyChar(cached); return }
+    this.setData({ char: null, status: 'error' })
+    wx.showToast({ title: '角色资料加载失败，点重试再试一次', icon: 'none' })
+  },
+
+  // 列表页拿到角色数据后按 id 缓存一份，供详情页云端失败时兜底
+  fromListCache(id) {
+    try {
+      const list = wx.getStorageSync('gh_char_list') || []
+      return list.find(c => c && c._id === id) || null
+    } catch (e) { return null }
   },
 
   loadRelatedArticles(char) {

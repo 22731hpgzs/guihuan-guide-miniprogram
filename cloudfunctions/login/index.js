@@ -218,16 +218,25 @@ exports.main = async (event, context) => {
     }
 
     // 获取角色详情
+    // 注意：articles 集合可能尚未创建（本环境一直只有本地 MOCK 攻略），且详情页
+    // 并不使用返回的 relatedArticles（相关攻略由页面读 MOCK.articles）。
+    // 这里必须容错，否则一个不存在的集合会让整个云函数抛错返回 500，
+    // 客户端会误判成「角色不存在」并回退到本地 MOCK 的第一个角色，
+    // 于是云端新增的角色（后台新建、艾丽卡等）点进去全变成「归还者」。
     if (event.action === 'getCharacterDetail') {
       const res = await db.collection('characters').doc(event.id).get()
         .catch(() => ({ data: null }))
       if (!res.data) return { code: 404, msg: '角色不存在' }
       let relatedArticles = []
-      const relatedRes = await db.collection('articles')
-        .where({ characterId: event.id, status: 'published' })
-        .limit(10)
-        .get()
-      relatedArticles = relatedRes.data
+      try {
+        const relatedRes = await db.collection('articles')
+          .where({ characterId: event.id, status: 'published' })
+          .limit(10)
+          .get()
+        relatedArticles = relatedRes.data || []
+      } catch (e) {
+        // 集合不存在 / 复合索引缺失都不影响角色详情本身
+      }
       return { code: 0, data: { character: res.data, relatedArticles } }
     }
 

@@ -151,6 +151,9 @@ Page({
       const out = enriched.map(function (c) {
         return util.applyResolved(c, ['cover', 'portrait', 'coverThumb', 'spiritCover'], map)
       })
+      // 缓存整份列表：详情页在云端详情接口失败时按 id 兜底，
+      // 避免「查不到就显示 MOCK 第一个角色」这种张冠李戴
+      try { wx.setStorageSync('gh_char_list', out) } catch (e) {}
       self.setData({ list: out })
       self.applyFilter()
     })

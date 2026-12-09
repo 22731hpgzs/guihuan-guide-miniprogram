@@ -260,9 +260,12 @@
     f.element = d.element || '光';
     f.status = d.status || 'published';
     f.images = Array.isArray(d.images) ? d.images.slice() : [];
-    f.positionsText = (d.positions || []).map(function (p) {
-      return [p.school, p.position, p.via].join('|');
-    }).join('\n');
+    // 兼容早期误存的 "[object Object]" 字符串，忽略掉，避免打开后再次写回坏数据
+    f.positionsText = (d.positions || []).filter(function (p) {
+      return p && typeof p === 'object' && !Array.isArray(p);
+    }).map(function (p) {
+      return [p.school || '', p.position || '', p.via || ''].join('|');
+    }).filter(function (line) { return line.replace(/\|/g, '').trim(); }).join('\n');
 
     var g = d.guide || {};
     f.skills = (g.skills || []).map(function (s) {
