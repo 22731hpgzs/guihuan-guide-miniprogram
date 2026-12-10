@@ -1,7 +1,8 @@
-<!--pages/wiki/index.wxml - Wiki百科-->
+<!--pages/wiki/index.wxml - Wiki百科（2026-12-10 按老版资料站界面重构）-->
 <view class="page">
   <!-- 顶部状态栏占位（自定义导航栏：动态适配状态栏高度） -->
   <view class="status-bar" style="height:{{statusBarH}}px"></view>
+
   <!-- 顶部 LOGO 区 -->
   <view class="wiki-header">
     <image class="wiki-logo" src="/images/logo/logo.png" mode="aspectFit"></image>
@@ -15,105 +16,17 @@
   <view class="search-bar">
     <view class="search-input glass-panel">
       <text class="search-icon">🔍</text>
-      <input class="search-field" placeholder="搜索角色/使灵/玩法/词条" placeholder-style="color:#6E7A94" value="{{keyword}}" bindinput="onSearch" bindconfirm="doSearch" confirm-type="search" />
+      <input class="search-field" placeholder="搜索归还者 / 使灵 / 玩法机制" placeholder-style="color:#6E7A94" value="{{keyword}}" focus="{{searchFocus}}" bindinput="onSearch" bindconfirm="doSearch" bindblur="onSearchBlur" confirm-type="search" />
+      <text class="search-clear" wx:if="{{keyword}}" bindtap="clearSearch">✕</text>
     </view>
   </view>
 
-  <!-- 游戏信息卡 -->
-  <view class="section" wx:if="{{!keyword && !showSpiritList}}">
-    <view class="game-info-card glass-panel">
-      <view class="game-info-header">
-        <text class="game-name-cn">{{gameInfo.name}}</text>
-        <text class="game-name-en">{{gameInfo.nameEn}}</text>
-      </view>
-      <view class="game-info-body">
-        <view class="info-line"><text class="info-key">开发商</text><text class="info-val">{{gameInfo.developer}}</text></view>
-        <view class="info-line"><text class="info-key">引擎</text><text class="info-val">{{gameInfo.engine}}</text></view>
-        <view class="info-line"><text class="info-key">类型</text><text class="info-val">{{gameInfo.genre}}</text></view>
-        <view class="info-line"><text class="info-key">平台</text><text class="info-val">{{gameInfo.platforms}}</text></view>
-        <view class="info-line"><text class="info-key">分级</text><text class="info-val">{{gameInfo.rating}}</text></view>
-        <view class="info-line"><text class="info-key">版号</text><text class="info-val">{{gameInfo.versionNumber}}</text></view>
-      </view>
-    </view>
-  </view>
-
-  <!-- 百科分类 -->
-  <view class="section" wx:if="{{!keyword && !showSpiritList}}">
-    <text class="section-title">百科分类</text>
-    <view class="wiki-grid">
-      <view class="wiki-card glass-panel hover-lift" hover-class="hl-tap-item" wx:for="{{categories}}" wx:key="key" bindtap="goCategory" data-key="{{item.key}}">
-        <text class="wiki-icon" style="color:{{item.color}}">{{item.icon}}</text>
-        <view class="wiki-info">
-          <text class="wiki-name">{{item.name}}</text>
-          <text class="wiki-desc">{{item.desc}}</text>
-        </view>
-        <text class="wiki-arrow">›</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- 游戏特色 -->
-  <view class="section" wx:if="{{!keyword && !showSpiritList}}">
-    <text class="section-title">核心玩法</text>
-    <view class="feature-list">
-      <view class="feature-card glass-panel" wx:for="{{gameInfo.features}}" wx:key="title">
-        <text class="feature-title">{{item.title}}</text>
-        <text class="feature-desc">{{item.desc}}</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- 开发历程 -->
-  <view class="section" wx:if="{{!keyword && !showSpiritList}}">
-    <text class="section-title">开发历程</text>
-    <view class="timeline">
-      <view class="timeline-item" wx:for="{{gameInfo.timeline}}" wx:key="date">
-        <view class="timeline-dot"></view>
-        <view class="timeline-content glass-panel">
-          <text class="timeline-date">{{item.date}}</text>
-          <text class="timeline-event">{{item.event}}</text>
-        </view>
-      </view>
-    </view>
-  </view>
-
-  <!-- 使灵图鉴 -->
-  <view class="section" wx:if="{{showSpiritList && !keyword}}">
-    <view class="section-header">
-      <text class="section-title">使灵图鉴</text>
-      <text class="back-link" bindtap="goCategory" data-key="spirit">收起</text>
-    </view>
-    <view class="spirit-grid" wx:if="{{!spiritStatus}}">
-      <view class="spirit-item glass-panel hover-lift" hover-class="hl-tap-item" wx:for="{{spirits}}" wx:key="_id" bindtap="goSpiritDetail" data-id="{{item._id}}">
-        <image class="spirit-cover" src="{{item.thumb || item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="spirits[{{index}}].thumb"></image>
-        <view class="spirit-meta">
-          <text class="spirit-name">{{item.name}}</text>
-          <text class="spirit-element-tag">{{item.element}}属性</text>
-          <text class="spirit-owner-text">所属：{{item.character}}</text>
-        </view>
-      </view>
-    </view>
-    <!-- 任务28：使灵区全局状态（加载 / 空 / 网络异常重试） -->
-    <status-view
-      status="{{spiritStatus}}"
-      text="使灵图鉴暂无数据"
-      subText="使灵情报持续收录中，敬请期待"
-      loadingText="正在加载使灵图鉴…"
-      bind:retry="onSpiritRetry"
-    ></status-view>
-  </view>
-
-  <!-- 热门词条 -->
-  <view class="section" wx:if="{{!keyword && !showSpiritList}}">
-    <text class="section-title">热门词条</text>
-    <view class="hot-tags">
-      <text class="hot-tag glass-tag" hover-class="press-scale" wx:for="{{hotWords}}" wx:key="*this" bindtap="searchWord" data-word="{{item}}">{{item}}</text>
-    </view>
-  </view>
-
-  <!-- 搜索结果 -->
+  <!-- ==================== 搜索结果 ==================== -->
   <view class="section" wx:if="{{keyword}}">
-    <text class="section-title">搜索结果（{{searchResults.length}}）</text>
+    <view class="section-header">
+      <text class="section-title">搜索结果（{{searchResults.length}}）</text>
+      <text class="back-link" bindtap="clearSearch">返回资料站</text>
+    </view>
     <view class="search-result-list" wx:if="{{searchResults.length>0}}">
       <view class="search-result-item glass-panel hover-lift" hover-class="hl-tap-item" wx:for="{{searchResults}}" wx:key="title" bindtap="goSearchResult" data-type="{{item.type}}" data-title="{{item.title}}">
         <image class="result-cover" src="{{item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="searchResults[{{index}}].cover"></image>
@@ -133,5 +46,150 @@
     </view>
   </view>
 
-  <view class="glass-copyright">{{copyright}}</view>
+  <!-- ==================== 资料站主页 ==================== -->
+  <block wx:else>
+    <!-- 顶部统计条 -->
+    <scroll-view class="stat-strip" scroll-x enable-flex>
+      <view class="stat-chip stat-chip-search" bindtap="focusSearch">🔍 搜索</view>
+      <view class="stat-chip" wx:for="{{statChips}}" wx:key="key" bindtap="onChipTap" data-key="{{item.key}}">
+        <text class="stat-chip-icon">{{item.icon}}</text>{{item.name}} {{item.count}}
+      </view>
+    </scroll-view>
+
+    <!-- 百科分类 -->
+    <view class="section" id="sec-cats">
+      <text class="section-title">百科分类</text>
+      <view class="cat-grid">
+        <view class="cat-card glass-panel hover-lift" hover-class="hl-tap-item" wx:for="{{categories}}" wx:key="key" bindtap="goCategory" data-key="{{item.key}}">
+          <text class="cat-icon" style="color:{{item.color}}">{{item.icon}}</text>
+          <text class="cat-name">{{item.name}}</text>
+          <text class="cat-count">{{item.count}} 条</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 使用说明 -->
+    <view class="section">
+      <text class="section-title">使用说明</text>
+      <view class="guide-card glass-panel">
+        <text class="guide-intro">本页把《归环》已公开的资料整理为「图鉴 + 档案」两部分，可以按以下方式使用：</text>
+        <view class="guide-row" wx:for="{{guideRows}}" wx:key="title">
+          <text class="guide-ico">{{item.icon}}</text>
+          <view class="guide-text">
+            <text class="guide-title">{{item.title}}</text>
+            <text class="guide-desc">{{item.desc}}</text>
+          </view>
+        </view>
+        <text class="guide-foot">统计口径：仅统计官方已公开且已收录的条目，随资料同步更新。</text>
+      </view>
+    </view>
+
+    <!-- 图鉴 -->
+    <view class="section" id="sec-dex">
+      <text class="section-title">图鉴</text>
+
+      <!-- 收录统计 -->
+      <view class="dex-summary glass-panel">
+        <text class="dex-summary-label">已收录</text>
+        <view class="dex-summary-num"><text class="dex-num">{{counts.character}}</text><text class="dex-unit">归还者</text></view>
+        <view class="dex-summary-num"><text class="dex-num">{{counts.spirit}}</text><text class="dex-unit">使灵</text></view>
+      </view>
+
+      <!-- 属性筛选 -->
+      <scroll-view class="element-strip" scroll-x enable-flex>
+        <view class="element-tag {{elementFilter === item.name || (elementFilter === '' && item.name === '全部') ? 'active' : ''}}" wx:for="{{elementTags}}" wx:key="name" bindtap="setElementFilter" data-name="{{item.name}}">{{item.name}} {{item.count}}</view>
+      </scroll-view>
+
+      <!-- 归还者 / 使灵 切换 -->
+      <view class="dex-tabs">
+        <view class="dex-tab {{dexTab === 'character' ? 'active' : ''}}" bindtap="switchDexTab" data-tab="character">归还者</view>
+        <view class="dex-tab {{dexTab === 'spirit' ? 'active' : ''}}" bindtap="switchDexTab" data-tab="spirit">使灵</view>
+      </view>
+
+      <!-- 归还者网格 -->
+      <block wx:if="{{dexTab === 'character'}}">
+        <view class="char-grid" wx:if="{{!charStatus}}">
+          <view class="char-card glass-panel hover-lift" hover-class="hl-tap-item" wx:for="{{filteredCharacters}}" wx:key="_id" bindtap="goRoleDetail" data-id="{{item._id}}">
+            <image class="char-cover" src="{{item.cover}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="filteredCharacters[{{index}}].cover"></image>
+            <view class="char-meta">
+              <text class="char-name">{{item.name}}</text>
+              <text class="char-sub">{{item.element}}属性 · {{item.rarity}}星 · {{item.faction}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="dex-empty" wx:if="{{!charStatus && !filteredCharacters.length}}">该属性下暂无收录角色</view>
+        <status-view status="{{charStatus}}" text="图鉴暂无数据" subText="角色情报持续收录中，敬请期待" loadingText="正在加载角色图鉴…" bind:retry="onCharRetry"></status-view>
+      </block>
+
+      <!-- 使灵网格 -->
+      <block wx:if="{{dexTab === 'spirit'}}">
+        <view class="char-grid" wx:if="{{!spiritStatus}}">
+          <view class="char-card glass-panel hover-lift" hover-class="hl-tap-item" wx:for="{{filteredSpirits}}" wx:key="_id" bindtap="goSpiritDetail" data-id="{{item._id}}">
+            <image class="char-cover" src="{{item.dexImage}}" mode="aspectFill" lazy-load binderror="onImgError" data-patch="filteredSpirits[{{index}}].dexImage"></image>
+            <view class="char-meta">
+              <text class="char-name">{{item.name}}</text>
+              <text class="char-sub">{{item.element}}属性 · 所属：{{item.character}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="dex-empty" wx:if="{{!spiritStatus && !filteredSpirits.length}}">该属性下暂无收录使灵</view>
+        <status-view status="{{spiritStatus}}" text="使灵图鉴暂无数据" subText="使灵情报持续收录中，敬请期待" loadingText="正在加载使灵图鉴…" bind:retry="onSpiritRetry"></status-view>
+      </block>
+    </view>
+
+    <!-- 核心玩法 -->
+    <view class="section" id="sec-features">
+      <text class="section-title">核心玩法</text>
+      <view class="feature-list">
+        <view class="feature-card glass-panel" wx:for="{{gameInfo.features}}" wx:key="title">
+          <text class="feature-title">{{item.title}}</text>
+          <text class="feature-desc">{{item.desc}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 开发历程 -->
+    <view class="section" id="sec-timeline">
+      <text class="section-title">开发历程</text>
+      <view class="timeline">
+        <view class="timeline-item" wx:for="{{gameInfo.timeline}}" wx:key="date">
+          <view class="timeline-dot"></view>
+          <view class="timeline-content glass-panel">
+            <text class="timeline-date">{{item.date}}</text>
+            <text class="timeline-event">{{item.event}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 内容范围 -->
+    <view class="section" id="sec-scope">
+      <text class="section-title">内容范围</text>
+      <view class="scope-card glass-panel">
+        <view class="scope-row" wx:for="{{scopeRows}}" wx:key="*this">
+          <text class="scope-dot">·</text>
+          <text class="scope-text">{{item}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 数据来源 -->
+    <view class="section" id="sec-source">
+      <text class="section-title">数据来源</text>
+      <view class="source-card glass-panel">
+        <text class="source-title">数据来源：BWIKI 归环WIKI（CC BY-NC-SA 4.0）</text>
+        <text class="source-desc">本页资料为项目内置整理内容，BWIKI 同步完成后会自动替换为最新数据。</text>
+      </view>
+    </view>
+
+    <!-- 热门词条 -->
+    <view class="section">
+      <text class="section-title">热门词条</text>
+      <view class="hot-tags">
+        <text class="hot-tag glass-tag" hover-class="press-scale" wx:for="{{hotWords}}" wx:key="*this" bindtap="searchWord" data-word="{{item}}">{{item}}</text>
+      </view>
+    </view>
+
+    <view class="glass-copyright">{{copyright}}</view>
+  </block>
 </view>
