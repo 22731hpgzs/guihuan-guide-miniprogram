@@ -202,30 +202,77 @@
   box-shadow: 0 4rpx 12rpx rgba(31,34,64,0.06);
 }
 
-/* ===== 工具网格 ===== */
+/* ===== 工具八宫格（老版 4×2：白底金边 + 多色图标分组 + 角标） ===== */
 .tools-grid {
   display: grid; grid-template-columns: repeat(4, 1fr);
   gap: 16rpx; padding: 0 24rpx; margin: 24rpx 0 16rpx;
 }
 .tool-item {
+  position: relative;
   display: flex; flex-direction: column; align-items: center;
-  padding: 24rpx 0; gap: 12rpx;
+  padding: 26rpx 0 22rpx; gap: 12rpx;
   border-radius: var(--card-radius);
+  background: #FFFFFF;
+  border: var(--card-border);
+  box-shadow: 0 4rpx 12rpx rgba(31,34,64,0.06);
 }
 .tool-icon-wrap {
   width: 72rpx; height: 72rpx;
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, rgba(105,81,255,0.1), rgba(90,230,255,0.1));
   border-radius: var(--card-radius-sm);
-  border: 1rpx solid rgba(105,81,255,0.18);
+  border: 1rpx solid transparent;
 }
+/* 四组配色：紫 / 青 / 米金 / 蓝，对应老版图标分类 */
+.tone-violet { background: rgba(105,81,255,0.10); border-color: rgba(105,81,255,0.18); }
+.tone-cyan   { background: rgba(60,190,215,0.12); border-color: rgba(60,190,215,0.22); }
+.tone-gold   { background: rgba(207,189,151,0.18); border-color: rgba(207,189,151,0.34); }
+.tone-blue   { background: rgba(80,130,225,0.10); border-color: rgba(80,130,225,0.20); }
+.tone-violet .tool-icon { color: #6951FF; }
+.tone-cyan   .tool-icon { color: #2FA8C9; }
+.tone-gold   .tool-icon { color: #B8892E; }
+.tone-blue   .tool-icon { color: #4A76D8; }
 .tool-icon {
-  font-size: 36rpx; color: #6951FF;
-  background: linear-gradient(135deg, #6951FF, #5A6CD6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  font-size: 36rpx; font-weight: 600; line-height: 1;
+  background: none; -webkit-text-fill-color: currentColor;
 }
 .tool-name { font-size: 22rpx; color: #4A5568; }
+/* 角标：HOT（红）/ 测试服（金棕），绝对定位不挤压卡片内容 */
+.tool-badge {
+  position: absolute; top: -10rpx; left: -6rpx; z-index: 2;
+  font-size: 17rpx; font-weight: 700; line-height: 1;
+  color: #FFFFFF; padding: 5rpx 10rpx;
+  border-radius: 10rpx 10rpx 10rpx 2rpx;
+  background: #F0505F;
+  box-shadow: 0 2rpx 8rpx rgba(240,80,95,0.35);
+}
+.tool-badge.badge-test {
+  left: 50%; transform: translateX(-50%);
+  border-radius: 8rpx;
+  background: #C0973F;
+  box-shadow: 0 2rpx 8rpx rgba(192,151,63,0.30);
+}
+
+/* ===== 活动日历长条卡（老版：图标 + 标题 + 最新动态 + 箭头） ===== */
+.calendar-card {
+  display: flex; align-items: center; gap: 20rpx;
+  margin: 0 24rpx 20rpx; padding: 20rpx 24rpx;
+  background: #FFFFFF;
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: 0 4rpx 12rpx rgba(31,34,64,0.06);
+}
+.calendar-icon {
+  width: 72rpx; height: 72rpx; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--card-radius-sm);
+  background: rgba(105,81,255,0.10);
+  border: 1rpx solid rgba(105,81,255,0.18);
+}
+.calendar-icon text { font-size: 36rpx; color: #6951FF; }
+.calendar-body { flex: 1; display: flex; flex-direction: column; gap: 8rpx; min-width: 0; }
+.calendar-title { font-size: 28rpx; font-weight: 700; color: #1F2240; }
+.calendar-latest { display: block; width: 100%; font-size: 21rpx; color: #8B95AC; }
+.calendar-arrow { font-size: 40rpx; color: #CFBD97; flex-shrink: 0; }
 
 /* ===== 官方热点资讯 ===== */
 .news-panel { margin: 0 24rpx 16rpx; padding: 24rpx 24rpx 8rpx; }

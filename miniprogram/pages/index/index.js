@@ -20,7 +20,21 @@ Page({
     status: 'loading',
     // 顶部公告横幅：优先展示最新一条官方动态（wiki-sync 自动同步），
     // 无官方动态时回退活动日历（进行中/即将开始），再无则显示占位
-    activityBanner: null
+    activityBanner: null,
+    // 首页工具八宫格（老版布局）：tone 控制图标配色分组，badge 为可选角标
+    // 全部入口复用已有页面，不新增数据收集
+    tools: [
+      { key: 'role',      name: '颂灵者图鉴', icon: '✧', tone: 'violet', badge: 'HOT' },
+      { key: 'wiki',      name: 'Wiki百科',   icon: '✦', tone: 'cyan' },
+      { key: 'redeem',    name: '兑换码',     icon: '❖', tone: 'violet' },
+      { key: 'pv',        name: 'PV专区',     icon: '▶', tone: 'cyan' },
+      { key: 'favorites', name: '我的收藏',   icon: '♡', tone: 'violet' },
+      { key: 'map',       name: '互动地图',   icon: '◈', tone: 'gold',  badge: '测试服', badgeType: 'test' },
+      { key: 'feedback',  name: '意见反馈',   icon: '✎', tone: 'gold' },
+      { key: 'about',     name: '关于我们',   icon: 'ⓘ', tone: 'blue' }
+    ],
+    // 活动日历长条卡：展示最新一条活动描述（与顶部官方动态横幅互补，不重复）
+    calendarCard: { latest: '活动上线后将在此提醒' }
   },
 
   onLoad() {
@@ -188,6 +202,10 @@ Page({
 
   // 决定横幅展示内容：官方动态优先，其次活动，最后占位
   applyBanner() {
+    // 活动日历长条卡独立于顶部公告横幅：始终取活动列表最新一条，
+    // 避免「顶部是官方动态、日历卡也显示同一条」的重复
+    this.applyCalendarCard(this._activityList)
+
     // 1) 最新一条官方动态（autoSync 条目，按 publishTime 倒序取第一条）
     //    注意：publishTime 为 0/缺失时（早期抓取记录无时间）排到最后，但仍可兜底展示，
     //    不能因为时间字段缺失就让横幅整条消失。
@@ -218,6 +236,23 @@ Page({
 
     // 2) 回退到活动日历
     this.applyActivityBanner(this._activityList && this._activityList.length ? this._activityList : MOCK.activities)
+  },
+
+  // 活动日历长条卡：取最新一条活动的描述（无描述则取标题），单行截断
+  // 与顶部公告横幅同源（_activityList：云端 feedback.getActivities / 本地 MOCK 兜底），
+  // 不新增云调用，也不涉及任何用户信息
+  applyCalendarCard(list) {
+    const arr = (list && list.length) ? list : MOCK.activities
+    const sorted = arr.slice().sort(function (a, b) {
+      return Number(b.startTime || b.publishTime || 0) - Number(a.startTime || a.publishTime || 0)
+    })
+    const latest = sorted[0]
+    let text = latest ? (latest.desc || latest.title || '') : ''
+    if (!text) text = '查看最新活动与日程安排'
+    if (text.length > 34) text = text.slice(0, 34) + '…'
+    const cur = this.data.calendarCard
+    if (cur && cur.latest === text) return
+    this.setData({ calendarCard: { latest: text } })
   },
 
   // 官方动态发布时间文案：'今天 14:30' / '昨天 09:15' / '08-21'
@@ -464,6 +499,48 @@ Page({
   goTab(e) {
     const tab = e.currentTarget.dataset.tab
     wx.switchTab({ url: '/pages/' + tab + '/index' })
+  },
+
+  // 工具八宫格统一分发：全部复用已有页面，未开放的入口沿用原有提示
+  onToolTap(e) {
+    const key = e.currentTarget.dataset.key
+    if (key === 'role' || key === 'wiki') {
+      wx.switchTab({ url: '/pages/' + key + '/index' })
+      return
+    }
+    if (key === 'favorites') { this.goFavorites(); return }
+    if (key === 'about') { this.showAbout(); return }
+    if (key === 'map') { this.goMap(); return }
+    if (key === 'pv') { this.goPV(); return }
+    if (key === 'feedback') { this.goFeedback(); return }
+    if (key === 'redeem') { this.goRedeem(); return }
+  },
+
+  // 我的收藏（与「我的」页同一二级页面）
+  goFavorites() {
+    util.navGuard('favorites_home', () => wx.navigateTo({ url: '/packageA/pages/favorites/index' }))
+  },
+
+  // 关于我们：与「我的」页 showAbout 一致的弹窗与协议入口
+  showAbout() {
+    wx.showModal({
+      title: '关于归环攻略组',
+      content: '归环攻略组是玩家自发组建的非盈利攻略团队，所有素材版权归《归环》官方所有，仅用于玩家交流。\n联系我们：3039220593@qq.com',
+      cancelText: '查看协议',
+      confirmText: '知道了',
+      confirmColor: '#6951FF',
+      success: function (res) {
+        if (!res.cancel) return
+        wx.showActionSheet({
+          itemList: ['用户服务协议', '隐私政策'],
+          itemColor: '#6951FF',
+          success: function (r) {
+            if (r.tapIndex === 0) wx.navigateTo({ url: '/pages/agreement/terms/index' })
+            else if (r.tapIndex === 1) wx.navigateTo({ url: '/pages/agreement/privacy/index' })
+          }
+        })
+      }
+    })
   },
 
   goPV() {

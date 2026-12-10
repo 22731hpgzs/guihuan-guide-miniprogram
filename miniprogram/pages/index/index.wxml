@@ -112,48 +112,36 @@
     <view class="action-btn glass-panel" hover-class="press-scale" bindtap="goPV">PV专区</view>
   </view>
 
-  <!-- 4. 工具分类 -->
+  <!-- 4. 工具分类（老版 4×2 八宫格：多色图标分组 + HOT/测试服角标） -->
   <view class="tools-grid fade-up" style="animation-delay:380ms">
-    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goMap">
-      <view class="tool-icon-wrap">
-        <text class="tool-icon">◈</text>
+    <view
+      class="tool-item hover-press"
+      wx:for="{{tools}}"
+      wx:key="key"
+      hover-class="press-scale"
+      bindtap="onToolTap"
+      data-key="{{item.key}}"
+    >
+      <text wx:if="{{item.badge}}" class="tool-badge {{item.badgeType === 'test' ? 'badge-test' : ''}}">{{item.badge}}</text>
+      <view class="tool-icon-wrap tone-{{item.tone}}">
+        <text class="tool-icon">{{item.icon}}</text>
       </view>
-      <text class="tool-name">互动地图</text>
-    </view>
-    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goTab" data-tab="role">
-      <view class="tool-icon-wrap">
-        <text class="tool-icon">✧</text>
-      </view>
-      <text class="tool-name">颂灵者图鉴</text>
-    </view>
-    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goPV">
-      <view class="tool-icon-wrap">
-        <text class="tool-icon">▶</text>
-      </view>
-      <text class="tool-name">PV专区</text>
-    </view>
-    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goFeedback">
-      <view class="tool-icon-wrap">
-        <text class="tool-icon">✎</text>
-      </view>
-      <text class="tool-name">意见反馈</text>
-    </view>
-    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goRedeem">
-      <view class="tool-icon-wrap">
-        <text class="tool-icon">❖</text>
-      </view>
-      <text class="tool-name">兑换码</text>
-    </view>
-    <view class="tool-item glass-panel hover-press" hover-class="press-scale" bindtap="goCalendar">
-      <view class="tool-icon-wrap">
-        <text class="tool-icon">◷</text>
-      </view>
-      <text class="tool-name">活动日历</text>
+      <text class="tool-name">{{item.name}}</text>
     </view>
   </view>
 
+  <!-- 4.5 活动日历（老版独立长条卡：图标 + 标题 + 最新动态，点击进入日历页） -->
+  <view class="calendar-card fade-up" style="animation-delay:420ms" bindtap="goCalendar" hover-class="press-scale">
+    <view class="calendar-icon"><text>◷</text></view>
+    <view class="calendar-body">
+      <text class="calendar-title">活动日历</text>
+      <text class="calendar-latest ellipsis">最新：{{calendarCard.latest}}</text>
+    </view>
+    <text class="calendar-arrow">›</text>
+  </view>
+
   <!-- 5. 官方热点资讯 -->
-  <view class="news-panel glass-panel fade-up" style="animation-delay:460ms">
+  <view class="news-panel glass-panel fade-up" style="animation-delay:500ms">
     <view class="panel-header">
       <view class="panel-title-wrap">
         <view class="panel-title-bar news-bar"></view>
