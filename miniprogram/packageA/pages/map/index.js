@@ -77,6 +77,8 @@ Page({
   },
   closeLayerPanel() {
     this.setData({ showLayerPanel: false })
+    // 收起侧边栏时把刚勾选的物资带进视野（选完立刻能看到结果）
+    this.fitViewToMarkers(this.getVisibleMarkers())
   },
   closeMarker() {
     this.setData({ selectedMarker: null })
@@ -172,7 +174,8 @@ Page({
       })
       this.rebuildSidebarView()
       this.loadRegionImage(region)
-      this.scheduleRender()
+      // 数据到位后按可见点位适配视图，保证一进页面就能看到点位
+      this.fitViewToMarkers(this.getVisibleMarkers())
     })
   },
 
@@ -294,11 +297,72 @@ Page({
   },
 
   resetView() {
-    this.data.zoom = CONFIG.TILE.DEFAULT_ZOOM
-    const worldSize = this.getWorldSize(CONFIG.TILE.DEFAULT_ZOOM)
-    this._offsetX = this.data.canvasWidth / 2 - worldSize / 2
-    this._offsetY = this.data.canvasHeight / 2 - worldSize / 2
+    // 「⟲」语义：回到当前可见点位的全览，而不是固定 zoom=2
+    // （zoom=2 时世界边长 2048px 远大于屏幕，绝大多数点位会落在视口外）
+    this.fitViewToMarkers(this.getVisibleMarkers())
+  },
+
+  /**
+   * 视图自适应：把一组点位整体装进屏幕并居中。
+   * 与 renderMarkers 的坐标公式严格同口径：
+   *   worldSize = TILE_SIZE * 2^zoom
+   *   screenX   = x / WORLD_UNITS * worldSize + offsetX
+   * 这样修复「数据/筛选都正常，但点位全在视口外，看起来像没显示」的问题。
+   */
+  fitViewToMarkers(markers) {
+    const W = this.data.canvasWidth
+    const H = this.data.canvasHeight
+    const margin = 28
+    const list = (markers || []).filter(m => m && m.status !== 'deprecated')
+
+    let minX = 0, maxX = MAP_DATA.WORLD_UNITS
+    let minY = 0, maxY = MAP_DATA.WORLD_UNITS
+    if (list.length) {
+      minX = Infinity; maxX = -Infinity; minY = Infinity; maxY = -Infinity
+      list.forEach(m => {
+        const x = Number(m.x) || 0, y = Number(m.y) || 0
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      })
+    }
+    // 单点位 / 密集点位时给一个最小跨度，避免无限放大
+    const spanX = Math.max(maxX - minX, 64)
+    const spanY = Math.max(maxY - minY, 64)
+
+    const availW = Math.max(80, W - margin * 2)
+    const availH = Math.max(80, H - margin * 2)
+    const ratioX = availW * MAP_DATA.WORLD_UNITS / (spanX * TILE_SIZE)
+    const ratioY = availH * MAP_DATA.WORLD_UNITS / (spanY * TILE_SIZE)
+    let zoom = Math.log(Math.min(ratioX, ratioY)) / Math.LN2
+    zoom = Math.max(CONFIG.TILE.MIN_ZOOM, Math.min(CONFIG.TILE.MAX_ZOOM, zoom))
+
+    const worldSize = this.getWorldSize(zoom)
+    const cx = (minX + maxX) / 2
+    const cy = (minY + maxY) / 2
+    this.data.zoom = zoom
+    this._offsetX = W / 2 - cx / MAP_DATA.WORLD_UNITS * worldSize
+    this._offsetY = H / 2 - cy / MAP_DATA.WORLD_UNITS * worldSize
     this.scheduleRender()
+  },
+
+  /**
+   * 筛选变化后的兜底：仅当「可见点位一个都不在视口内」时才重新适配，
+   * 避免打断玩家正在手动放大查看某个区域的视角。
+   */
+  ensureMarkersVisible() {
+    const list = this.getVisibleMarkers()
+    if (!list.length) return
+    const W = this.data.canvasWidth
+    const H = this.data.canvasHeight
+    const worldSize = this.getWorldSize(this.data.zoom)
+    const inView = list.some(m => {
+      const sx = (m.x / MAP_DATA.WORLD_UNITS) * worldSize + this._offsetX
+      const sy = (m.y / MAP_DATA.WORLD_UNITS) * worldSize + this._offsetY
+      return sx >= 0 && sx <= W && sy >= 0 && sy <= H
+    })
+    if (!inView) this.fitViewToMarkers(list)
   },
 
   getWorldSize(z) {
@@ -408,12 +472,14 @@ Page({
     ctx.lineTo(ox + worldSize, oy + worldSize / 2)
     ctx.stroke()
 
-    // 区域名跟随世界坐标
-    ctx.fillStyle = 'rgba(90,230,255,0.5)'
-    ctx.font = 'bold 42px sans-serif'
+    // 区域名：字号随世界尺寸缩放并挪到顶部，避免自适应缩小后 42px 大字盖住中间点位
+    // （页面导航栏已有标题，这里只作画布内的轻量参照）
+    const labelSize = Math.max(16, Math.min(42, Math.round(worldSize * 0.055)))
+    ctx.fillStyle = 'rgba(90,230,255,0.32)'
+    ctx.font = 'bold ' + labelSize + 'px sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText(this.data.currentRegion.name || '互动地图',
-      ox + worldSize / 2, oy + worldSize / 2 + 16)
+      ox + worldSize / 2, oy + labelSize + 16)
 
     // 屏幕固定水印：任何缩放/拖动位置都能看出这是示意内容
     ctx.fillStyle = 'rgba(230,208,136,0.55)'
@@ -692,6 +758,7 @@ Page({
     this.persistSelection()
     this.rebuildSidebarView()
     this.scheduleRender()
+    this.ensureMarkersVisible()
     util.track('map_resource_toggle', { key: key, selected: selected[key] })
   },
 
@@ -709,6 +776,7 @@ Page({
     this.setData({ visibleLayers: groupOn })
     this.rebuildSidebarView()
     this.scheduleRender()
+    this.ensureMarkersVisible()
     util.track('map_layer_toggle', { layerId: id, visible: groupOn[id] })
   },
 
@@ -744,10 +812,14 @@ Page({
   },
 
   // 恢复默认：回到「未自定义 → 按图层默认全显」，并清掉本机偏好
+  // 同时把图层总闸恢复成后台配置的 defaultVisible（全选/反选会临时打开隐藏图层）
   resetResources() {
+    const groupOn = {}
+    ;(this.data.layers || []).forEach(l => { groupOn[l._id] = l.defaultVisible !== false })
     this.setData({
       selectedResources: {}, resourceCustomized: false,
-      resourceSearch: '', onlySelectedMode: false
+      resourceSearch: '', onlySelectedMode: false,
+      visibleLayers: groupOn
     })
     this.afterBulkChange()
     wx.showToast({ title: '已恢复默认显示', icon: 'none' })
@@ -757,6 +829,7 @@ Page({
     this.persistSelection()
     this.rebuildSidebarView()
     this.scheduleRender()
+    this.ensureMarkersVisible()
   },
 
   onResourceSearch(e) {

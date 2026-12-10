@@ -11,7 +11,9 @@ var CONFIG = {
   CDN_DOMAIN: 'https://cdn.guihuan-guide.com',
   TILE: {
     SIZE: 512,
-    MIN_ZOOM: 0,
+    // 允许略微缩小到 1 倍以下：整张地图（0..512）需要能适配进手机屏幕宽度，
+    // 否则固定 MIN_ZOOM=0 时世界最少 512px，仍宽于 375px 屏，点位会被裁掉。
+    MIN_ZOOM: -0.5,
     MAX_ZOOM: 6,
     DEFAULT_ZOOM: 2,
     CLUSTER_THRESHOLD: 500

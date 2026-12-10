@@ -52,7 +52,7 @@
     <view class="sidebar-head">
       <view class="sidebar-head-text">
         <text class="panel-title">物资筛选</text>
-        <text class="sidebar-sub">勾选要找的物资，地图只显示选中项</text>
+        <text class="sidebar-sub">勾选要找的物资 · 收起后自动定位到已选点位</text>
       </view>
       <text class="panel-close" hover-class="hl-tap" bindtap="closeLayerPanel">×</text>
     </view>
