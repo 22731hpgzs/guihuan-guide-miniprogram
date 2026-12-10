@@ -1,0 +1,7 @@
+{
+  "name": "ops-entry",
+  "version": "1.0.0",
+  "description": "归环运营后台统一公开入口（自动携带分享码完成平台授权）",
+  "main": "index.js",
+  "private": true
+}

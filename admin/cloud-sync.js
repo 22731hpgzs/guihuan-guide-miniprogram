@@ -14,7 +14,12 @@
   var TABLE = 'ops_audit_log';
   var S = { client: null, ready: false, reason: '' };
 
-  function sameOrigin() {
+  // WorkBuddy 云服务按「应用预留域名」精确校验 Origin：
+  //   · 从 WorkBuddy 分享域名访问 → 同源，可用（审计日志可同步到云数据库）
+  //   · 从 CloudBase 公开静态托管域名（无分享码）访问 → 跨源被 403 拒绝，自动降级
+  // 降级只影响「同步到 WorkBuddy 云数据库」这一个附加能力；角色编辑、运营管理、
+  // 口令门禁、CloudBase 侧 admin_logs 审计均照常工作，不阻断任何主流程。
+  function cloudServiceAvailable() {
     try {
       var u = new URL(CFG.endpoint, window.location.href);
       return u.origin === window.location.origin;
@@ -31,9 +36,9 @@
       S.reason = '缺少云服务公开配置';
       return false;
     }
-    // 服务端做精确 Origin 校验，本地 localhost 预览必然被拒，直接说明而不是发无效请求
-    if (!sameOrigin()) {
-      S.reason = '本地预览模式：云服务需从发布域名 ' + CFG.endpoint + ' 访问';
+    // 非预留域名（公开访问域名 / 本地预览）不发无效请求，直接降级并如实说明
+    if (!cloudServiceAvailable()) {
+      S.reason = '当前为公开访问域名，云服务审计同步未启用（其余功能正常；需要同步请从 WorkBuddy 分享链接进入）';
       return false;
     }
     try {
