@@ -6,10 +6,12 @@
  *
  * 反馈类型：map_error(地图报错)、content_error(内容错误)、suggestion(建议)、other
  * 投稿：submitArticle动作，初始状态pending，需人工审核
- * 兑换码：getRedeemCodes（公开读）/ addRedeemCode / removeRedeemCode（需 isAdmin）
- * 活动：getActivities（公开读）/ addActivity / updateActivity / removeActivity（需 isAdmin）
- * 订阅：saveSubscribeAuth（记录用户订阅授权）/ checkAdmin（前端判断管理入口显隐）
- * 攻略：saveGuide（管理员保存角色深度攻略 guide 字段，白名单更新不覆盖基础数据）
+ * 兑换码 / 活动 / 工单 / 投稿：小程序端只保留公开读与玩家自助提交；
+ *       管理端写入口已全部迁移到 admin-api/ops.js（后台「运营管理」页），服务端对旧 action 返回 410
+ * 订阅：saveSubscribeAuth（记录用户订阅授权）/ checkAdmin（仅用于云函数内部管理员判定）
+ * 攻略：getGuide / getGuidedCharacters（公开只读）；词条编辑已迁移至网页运营后台 admin-api
+ * 管理员：openid 名单由网页后台维护；小程序内密码开通已下线
+ * 内部接口：internalPushRedeem（仅云函数间调用，新增兑换码后触发订阅推送）
  */
 const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
@@ -55,6 +57,18 @@ exports.main = async (event, context) => {
   const { OPENID } = cloud.getWXContext()
 
   try {
+    // 运营后台统一管理：旧版小程序的管理员读写入口在服务端一并关闭。
+    // 客户端即使绕过前端直接调云函数，也拿不到这些能力；对应实现在 admin-api/ops.js，写操作按人审计。
+    // 保留公开读与玩家自助提交（submit / submitArticle / saveSubscribeAuth / getMine / mySubmissions / getRedeemCodes / getActivities / getGuide）。
+    const LEGACY_ADMIN_ACTIONS = [
+      'getAll', 'process',
+      'addRedeemCode', 'removeRedeemCode',
+      'addActivity', 'updateActivity', 'removeActivity'
+    ]
+    if (LEGACY_ADMIN_ACTIONS.indexOf(String(event.action || '')) >= 0) {
+      return { code: 410, msg: '该管理能力已迁移至网页运营后台，请在后台「运营管理」页操作' }
+    }
+
     // 提交反馈（隐私合规：仅存用户主动填写的文字/图片，不存储 openid 等用户标识）
     if (event.action === 'submit') {
       const { type, desc, imgUrls, contentId } = event
@@ -151,31 +165,33 @@ exports.main = async (event, context) => {
 
     // ================= 兑换码聚合页 =================
 
+    // 网页运营后台新增兑换码后触发订阅推送（仅允许云函数间调用）。
+    // 小程序客户端调用云函数时微信必定注入 OPENID，因此 OPENID 为空才说明来自后台。
+    if (event.action === 'internalPushRedeem') {
+      if (OPENID || event.fromAdminApi !== true) return { code: 403, msg: '无权限' }
+      const stats = await pushRedeemNotify({
+        reward: String(event.reward || '').trim(),
+        code: String(event.code || '').trim()
+      })
+      return { code: 0, data: stats }
+    }
+
     // 查询当前用户是否管理员（前端据此显示/隐藏管理入口，真正权限校验仍在此云函数）
     // 同时返回调用者自己的 openid（仅返回给本人，供控制台追加管理员时使用）
     if (event.action === 'checkAdmin') {
       return { code: 0, data: { isAdmin: await isAdmin(OPENID), openid: OPENID } }
     }
 
-    // 管理员密码登录：密码正确 → 将调用者登记为管理员（首个管理员开通 / 运营者自助准入）
-    // 密码来源：config.adminPassword（可在控制台修改）→ 未配置时用代码内置默认值
-    // 无需手动配置 openid，也无需"首个访问者"抢占——知道密码即可成为管理员
+    // 小程序内「密码开通管理员」已下线：管理员名单统一由网页运营后台维护，
+    // 避免任何知道口令的人绕过后台直接给自己开权限。
     if (event.action === 'verifyAdminPwd') {
-      const pwd = String(event.pwd || '')
-      const cfg = await getConfig()
-      const expectPwd = String(cfg.adminPassword || DEFAULT_ADMIN_PWD)
-      if (!pwd || pwd !== expectPwd) {
-        return { code: 400, msg: '密码错误' }
-      }
-      const ok = await addAdmin(OPENID)
-      if (!ok) return { code: 500, msg: '开通失败，请稍后重试' }
-      return { code: 0, msg: '管理员开通成功' }
+      return { code: 410, msg: '管理员开通已迁移至网页运营后台，请在后台「管理员」页维护名单' }
     }
 
-    // ================= 深度攻略（角色 guide 字段，管理员在小程序内编辑） =================
+    // ================= 深度攻略（只读；词条编辑统一走网页运营后台 admin-api） =================
 
     // 读取角色攻略（公开读，只返回 guide/tagline/positions/images，不返回基础数据）
-    // 详情页展示深度攻略 + 编辑页回填表单都用这个，统一走 feedback 避免依赖 login
+    // 详情页展示深度攻略用这个，统一走 feedback 避免依赖 login
     if (event.action === 'getGuide') {
       const { id } = event
       if (!id) return { code: 400, msg: '缺少角色ID' }
@@ -222,46 +238,10 @@ exports.main = async (event, context) => {
       return { code: 0, data }
     }
 
-    // 保存角色深度攻略（需管理员权限）：白名单字段更新，只写 guide/tagline/positions/images，
-    // 不触碰角色基础数据；wiki-sync 同步白名单亦不含这些字段，双方互不覆盖
+    // 词条编辑已统一迁移到网页运营后台（admin-api.saveChar），此处不再提供写入口：
+    // 避免绕过前端直接调用云函数改库。保留一条明确响应，让旧版客户端得到迁移指引。
     if (event.action === 'saveGuide') {
-      if (!await isAdmin(OPENID)) {
-        return { code: 403, msg: '无权限' }
-      }
-      const { id, guide, tagline, positions, images } = event
-      if (!id) return { code: 400, msg: '缺少角色ID' }
-      if (!guide || typeof guide !== 'object' || Array.isArray(guide)) {
-        return { code: 400, msg: '攻略数据格式错误' }
-      }
-      // 体积保护：整份内容序列化后不超过 100KB（防止误贴大文本撑爆文档）
-      const size = JSON.stringify({ guide, tagline, positions, images }).length
-      if (size > 100 * 1024) {
-        return { code: 400, msg: '攻略内容过大（超过100KB），请精简文字或减少条目' }
-      }
-      // 前置存在性检查：角色文档不存在时自动创建一个最小文档（含 name），
-      // 让管理员无需先跑 wiki-sync 即可为任意本地 MOCK 角色编辑并保存攻略
-      const exist = await db.collection('characters').doc(id).get().catch(() => null)
-      if (!exist || !exist.data) {
-        try {
-          await db.collection('characters').add({
-            data: {
-              _id: id,
-              name: String(event.name || '').trim(),
-              source: 'guide-editor',
-              createTime: db.serverDate()
-            }
-          })
-        } catch (e) {
-          // 并发创建 _id 冲突时忽略，继续走下面的 update
-        }
-      }
-      const data = { guide }
-      if (tagline !== undefined) data.tagline = String(tagline || '').trim()
-      if (positions !== undefined) data.positions = Array.isArray(positions) ? positions : []
-      if (images !== undefined) data.images = Array.isArray(images) ? images : []
-      data.guideUpdateTime = db.serverDate()
-      await db.collection('characters').doc(id).update({ data })
-      return { code: 0, msg: '攻略已保存' }
+      return { code: 410, msg: '词条编辑已迁移至网页运营后台，请在后台系统中编辑角色词条' }
     }
 
     // 兑换码列表（公开读，只返回未删除的，按创建时间倒序）

@@ -120,13 +120,12 @@
     <view class="version-watermark">数据版本：{{version}} · 归环攻略组</view>
   </view>
 
-  <!-- 深度攻略（characters.guide 字段，管理员在小程序内编辑维护，wiki-sync 不覆盖） -->
+  <!-- 深度攻略（characters.guide 字段，由网页运营后台统一维护，wiki-sync 不覆盖） -->
   <view class="section glass-panel fade-up g-wrap" wx:if="{{char.guide}}">
     <view class="section-head">
       <text class="section-title">深度攻略</text>
       <view class="g-head-right">
         <text class="g-updated" wx:if="{{char.guide.updatedAt}}">更新 {{char.guide.updatedAt}}</text>
-        <text class="g-edit-btn" wx:if="{{isAdmin}}" bindtap="goEditGuide">✎ 编辑</text>
       </view>
     </view>
 
@@ -139,7 +138,7 @@
       <view class="g-nav-item" bindtap="scrollTo" data-target="g-team">配队</view>
     </scroll-view>
 
-    <!-- 一句话定位（管理员可编辑） -->
+    <!-- 一句话定位（由后台统一维护） -->
     <view class="g-tagline" wx:if="{{char.tagline}}">
       <text class="g-tagline-text">{{char.tagline}}</text>
     </view>
@@ -305,16 +304,6 @@
       </block>
       <view class="g-empty" wx:else>配队思路整理中 · 待官方公布</view>
     </view>
-  </view>
-
-  <!-- 管理员：暂无深度攻略时的编写入口 -->
-  <view class="section glass-panel fade-up g-admin-entry" wx:if="{{isAdmin && !char.guide}}" bindtap="goEditGuide">
-    <text class="g-admin-entry-icon">✎</text>
-    <view class="g-admin-entry-main">
-      <text class="g-admin-entry-title">编写深度攻略</text>
-      <text class="g-admin-entry-desc">管理员可编辑技能/环链/养成/配装/配队攻略</text>
-    </view>
-    <text class="related-arrow">›</text>
   </view>
 
   <!-- 图解攻略（characters 集合 images 字段，云存储 fileID 直出，点击预览大图） -->

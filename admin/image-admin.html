@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="char-editor.css">
 <link rel="stylesheet" href="audit.css">
 <link rel="stylesheet" href="security.css">
+<link rel="stylesheet" href="ops.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -280,7 +281,9 @@ details[open] summary { margin-bottom: 10px; }
   <div class="lock-box glass">
     <div class="lock-emblem">归</div>
     <div class="lock-h">归环攻略组 · <span>运营后台</span></div>
-    <div class="lock-sub">请输入管理口令<br><span style="opacity:.65">口令验证通过后才能进入</span></div>
+    <div class="lock-sub">请输入管理口令<br><span style="opacity:.65">账号留空 = 超管口令；也可输入独立管理员账号</span></div>
+    <input class="lock-input" id="lockUser" type="text" placeholder="账号（可留空）"
+           autocomplete="username" spellcheck="false" style="margin-bottom:8px">
     <input class="lock-input" id="lockPwd" type="password" placeholder="管理口令"
            autocomplete="current-password" spellcheck="false">
     <div class="lock-tip" id="lockTip"></div>
@@ -304,8 +307,10 @@ details[open] summary { margin-bottom: 10px; }
 
   <nav class="tabs glass">
     <button class="tab active" data-tab="images">图片上传<span class="tab-badge">按命名规则自动落库</span></button>
-    <button class="tab" data-tab="chars">角色词条<span class="tab-badge">同小程序内编辑能力</span></button>
+    <button class="tab" data-tab="chars">角色词条<span class="tab-badge">唯一编辑入口</span></button>
     <button class="tab" data-tab="audit">数据体检<span class="tab-badge">查坏图 / 一键修</span></button>
+    <button class="tab" data-tab="ops">运营管理<span class="tab-badge">兑换码 / 活动 / 工单</span></button>
+    <button class="tab" data-tab="admin">管理员<span class="tab-badge">账号 / 名单 / 审计</span></button>
     <button class="tab" data-tab="security">安全<span class="tab-badge">口令 / 会话 / 日志</span></button>
   </nav>
 
@@ -603,6 +608,9 @@ details[open] summary { margin-bottom: 10px; }
       </div>
     </section>
   </main>
+
+  <main id="pane-ops" hidden></main>
+  <main id="pane-admin" hidden></main>
 </div>
 
 <div id="toast"></div>
@@ -1189,9 +1197,13 @@ details[open] summary { margin-bottom: 10px; }
     $('pane-chars').hidden = name !== 'chars';
     $('pane-audit').hidden = name !== 'audit';
     $('pane-security').hidden = name !== 'security';
+    $('pane-ops').hidden = name !== 'ops';
+    $('pane-admin').hidden = name !== 'admin';
     if (name === 'chars' && window.CharEditor) window.CharEditor.onShow();
     if (name === 'audit' && window.AuditPanel) window.AuditPanel.onShow();
     if (name === 'security' && window.SecurityPanel) window.SecurityPanel.onShow();
+    if (name === 'ops' && window.OpsPanel) window.OpsPanel.onShow();
+    if (name === 'admin' && window.AdminPanel) window.AdminPanel.onShow();
     if (name === 'images') refreshBindList();
   }
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -1215,6 +1227,8 @@ details[open] summary { margin-bottom: 10px; }
     clearToken: clearToken,
     setWeak: setWeak,
     switchTab: switchTab,
+    getIdentity: readIdentity,
+    setIdentity: writeIdentity,
     // WorkBuddy 云服务接入层（window.CloudSync）
     cloud: window.CloudSync || null,
     // 主动退出：清凭证并上锁
@@ -1225,6 +1239,18 @@ details[open] summary { margin-bottom: 10px; }
 
   /* ---------- 全页口令门禁 ---------- */
   var EXP_KEY = 'gh_admin_exp';
+  var IDENTITY_KEY = 'gh_admin_identity';
+
+  function writeIdentity(i) {
+    try {
+      if (i) sessionStorage.setItem(IDENTITY_KEY, JSON.stringify(i));
+      else sessionStorage.removeItem(IDENTITY_KEY);
+    } catch (e) {}
+  }
+  function readIdentity() {
+    try { return JSON.parse(sessionStorage.getItem(IDENTITY_KEY) || 'null') }
+    catch (e) { return null }
+  }
 
   function writeToken(tk, exp) {
     try {
@@ -1240,6 +1266,7 @@ details[open] summary { margin-bottom: 10px; }
     try {
       sessionStorage.removeItem(TOKEN_KEY);
       sessionStorage.removeItem(EXP_KEY);
+      sessionStorage.removeItem(IDENTITY_KEY);
     } catch (e) {}
   }
 
@@ -1324,6 +1351,7 @@ details[open] summary { margin-bottom: 10px; }
   function enterBackend() {
     var baseUrl = (($('apiUrl') || {}).value || '').trim().replace(/\/+$/, '');
     var pwd = (($('lockPwd') || {}).value || '');
+    var usr = (($('lockUser') || {}).value || '').trim();
     if (!baseUrl || !/^https?:\/\//.test(baseUrl)) {
       lockTip('接口地址无效，请刷新页面', true);
       return;
@@ -1339,7 +1367,7 @@ details[open] summary { margin-bottom: 10px; }
     btn.textContent = '验证中…';
     lockTip('正在校验…');
 
-    post(baseUrl, { action: 'login', password: pwd }).then(function (r) {
+    post(baseUrl, { action: 'login', username: usr, password: pwd }).then(function (r) {
       // 服务端限流：锁定期内直接给出剩余秒数并倒计时，不再让用户白试
       if (r && r.code === 429) {
         lockTip(r.msg || '尝试次数过多，请稍后再试', true);
@@ -1350,8 +1378,10 @@ details[open] summary { margin-bottom: 10px; }
         throw new Error((r && r.msg) || '口令不正确');
       }
       writeToken(r.data.token, r.data.expiresAt);
+      writeIdentity(r.data.identity || null);
       setWeak(!!r.data.weak);
       $('lockPwd').value = '';
+      $('lockUser').value = '';
       hideLock();
       toast(r.data.weak ? '口令验证通过（正在使用默认口令，建议尽快修改）' : '口令验证通过');
 
@@ -1417,6 +1447,8 @@ details[open] summary { margin-bottom: 10px; }
         hideLock();
         setWeak(!!(r.data && r.data.weak));
         connect();
+        // 旧会话可能没有身份缓存，补一次 whoami 让「管理员」页显示正确的操作者
+        apiCall('whoami').then(function (who) { writeIdentity(who) }).catch(function () {});
       } else {
         // token 已失效（口令被改过 / 全部下线过），要求重新输入
         clearToken();
@@ -1433,5 +1465,7 @@ details[open] summary { margin-bottom: 10px; }
 </script>
 <script src="audit-panel.js"></script>
 <script src="security-panel.js"></script>
+<script src="ops-panel.js"></script>
+<script src="admin-panel.js"></script>
 </body>
 </html>

@@ -116,25 +116,13 @@ Page({
     version: CONFIG.GAME_VERSION,
     copyright: CONFIG.COPYRIGHT,
     // 深度攻略：技能手风琴当前展开项（-1 全收起）
-    guideOpenSkill: 0,
-    // 管理员标识（仅控制「编辑攻略」入口显隐，保存时服务端二次校验）
-    isAdmin: false
+    guideOpenSkill: 0
   },
 
   onLoad(options) {
     // 记录本次加载的 id，供网络异常重试时使用（error 态下 char 为 null）
     this._lastId = options.id
     this.loadCharacter(options.id)
-  },
-
-  // 每次进入/返回页面时：静默重拉云端攻略 + 刷新管理员状态
-  // （管理员身份在「我的」页通过隐藏入口开通，切回本页需重新校验才能出现编辑入口）
-  onShow() {
-    this.checkAdmin()
-    if (this._needGuideRefresh && this._lastId) {
-      this._needGuideRefresh = false
-      this.mergeCloudGuide(this._lastId)
-    }
   },
 
   loadCharacter(id) {
@@ -320,29 +308,6 @@ Page({
         this.setData(patch)
       }
     }).catch(() => { /* 云不可用时无深度攻略，静默降级 */ })
-  },
-
-  // 管理员静默检测（仅控制编辑入口显隐；保存时 feedback 云函数仍二次校验 isAdmin）
-  checkAdmin() {
-    util.callCloud('feedback', { action: 'checkAdmin' }).then(res => {
-      if (res && res.code === 0 && res.data) {
-        if (res.data.openid) console.log('[我的openid]', res.data.openid)
-        this.setData({ isAdmin: !!res.data.isAdmin })
-      }
-    }).catch(() => { /* 云不可用时隐藏管理入口 */ })
-  },
-
-  // 管理员：进入深度攻略编辑页
-  goEditGuide() {
-    const char = this.data.char
-    if (!char) return
-    this._needGuideRefresh = true
-    util.navGuard('guideEdit_' + char._id, () => {
-      wx.navigateTo({
-        url: '/packageA/pages/guide-editor/index?id=' + char._id +
-          '&name=' + encodeURIComponent(char.name || '')
-      })
-    })
   },
 
   // 深度攻略技能手风琴：同组只展开一个，点击切换

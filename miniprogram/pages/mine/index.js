@@ -146,51 +146,5 @@ Page({
     })
   },
 
-  // ===== 隐藏管理员入口：连续点击「归环攻略组」4 次唤起密码验证 =====
-
-  onBrandTap() {
-    var now = Date.now()
-    // 两次点击间隔超过 1.5 秒则重新计数（防止误触）
-    if (!this._brandTapLast || now - this._brandTapLast > 1500) {
-      this._brandTapCount = 0
-    }
-    this._brandTapLast = now
-    this._brandTapCount = (this._brandTapCount || 0) + 1
-    if (this._brandTapCount >= 4) {
-      this._brandTapCount = 0
-      this._brandTapLast = 0
-      this.adminLogin()
-    }
-  },
-
-  // 管理员密码验证：输入管理密码 → 云端验证通过后登记为管理员
-  adminLogin() {
-    wx.showModal({
-      title: '管理员验证',
-      editable: true,
-      placeholderText: '请输入管理密码',
-      confirmText: '验证',
-      confirmColor: '#6951FF',
-      success: function (r) {
-        if (!r.confirm) return
-        var pwd = (r.content || '').trim()
-        if (!pwd) {
-          wx.showToast({ title: '请输入密码', icon: 'none' })
-          return
-        }
-        wx.showLoading({ title: '验证中', mask: true })
-        util.callCloud('feedback', { action: 'verifyAdminPwd', pwd: pwd }).then(function (res) {
-          wx.hideLoading()
-          if (res && res.code === 0) {
-            wx.showToast({ title: '已开通管理员权限', icon: 'success' })
-          } else {
-            wx.showToast({ title: (res && res.msg) || '验证失败', icon: 'none' })
-          }
-        }).catch(function () {
-          wx.hideLoading()
-          wx.showToast({ title: '网络异常，请重试', icon: 'none' })
-        })
-      }
-    })
-  }
+  // 管理员开通入口已下线：名单统一由网页运营后台「管理员」页维护
 })

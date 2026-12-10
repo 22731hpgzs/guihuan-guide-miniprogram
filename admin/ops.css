@@ -1,0 +1,53 @@
+/* admin/ops.css — 运营管理 / 管理员页签 */
+.ops-panel { padding: 18px 20px; }
+.ops-sub { font-size: 11px; color: var(--caption); font-weight: 400; margin-left: 10px; }
+.ops-cards { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 16px; }
+.ops-card { flex: 1 1 120px; min-width: 108px; background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.ops-card b { display: block; font-size: 20px; color: var(--title); font-weight: 700; }
+.ops-card span { font-size: 11px; color: var(--caption); }
+
+.ops-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+.ops-tab { background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 13px; font-size: 12px; cursor: pointer; }
+.ops-tab:hover { background: rgba(255,255,255,0.11); color: var(--title); }
+.ops-tab.active { background: linear-gradient(135deg, rgba(123,211,255,.22), rgba(167,139,255,.22)); color: var(--title); border-color: rgba(123,211,255,.4); }
+
+.ops-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.ops-toolbar .grow { flex: 1; }
+.ops-input, .ops-select, .ops-area { background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 8px; color: var(--title); font-size: 12px; padding: 8px 10px; outline: none; }
+.ops-input:focus, .ops-select:focus, .ops-area:focus { border-color: rgba(123,211,255,.5); }
+.ops-area { width: 100%; min-height: 60px; resize: vertical; }
+.ops-input::placeholder { color: var(--caption); }
+.ops-btn { background: rgba(123,211,255,.14); color: var(--primary); border: 1px solid rgba(123,211,255,.35); border-radius: 8px; padding: 7px 12px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.ops-btn:hover:not(:disabled) { background: rgba(123,211,255,.24); }
+.ops-btn.ghost { background: rgba(255,255,255,0.06); color: var(--text); border-color: var(--line); }
+.ops-btn.danger { background: rgba(255,107,107,.12); color: var(--err); border-color: rgba(255,107,107,.35); }
+.ops-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.ops-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ops-table th { text-align: left; color: var(--caption); font-weight: 600; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ops-table td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); color: var(--text); vertical-align: top; word-break: break-all; }
+.ops-table tr:hover td { background: rgba(255,255,255,0.025); }
+.ops-tag { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; border: 1px solid var(--line); color: var(--caption); }
+.ops-tag.ok { color: var(--ok); border-color: rgba(74,222,128,.35); }
+.ops-tag.warn { color: var(--warn); border-color: rgba(251,191,36,.35); }
+.ops-tag.err { color: var(--err); border-color: rgba(255,107,107,.35); }
+.ops-empty { text-align: center; color: var(--caption); font-size: 12.5px; padding: 26px 0; }
+.ops-msg { font-size: 12px; margin: 6px 0 10px; min-height: 16px; }
+.ops-msg.ok { color: var(--ok); }
+.ops-msg.err { color: var(--err); }
+
+.ops-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 12px 0; padding: 14px; background: rgba(255,255,255,0.035); border: 1px solid var(--line); border-radius: 12px; }
+.ops-form label { font-size: 11px; color: var(--caption); display: flex; flex-direction: column; gap: 5px; }
+.ops-form .full { grid-column: 1 / -1; }
+.ops-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .ops-cols { grid-template-columns: 1fr; } }
+.ops-block { background: rgba(255,255,255,0.035); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.ops-h { font-size: 14px; font-weight: 700; color: var(--title); margin-bottom: 6px; }
+.ops-desc { font-size: 11.5px; color: var(--caption); line-height: 1.7; margin-bottom: 12px; }
+.ops-identity { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; background: rgba(123,211,255,.08); border: 1px solid rgba(123,211,255,.25); margin: 12px 0 16px; font-size: 12px; }
+.ops-identity b { color: var(--title); }
+.ops-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.ops-row { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
+.ops-row code { flex: 1; color: var(--primary); word-break: break-all; font-size: 11px; }
+.ops-note { font-size: 11px; color: var(--caption); line-height: 1.7; margin-top: 10px; }
+.ops-pre { font-size: 11px; color: var(--text); background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 8px; padding: 10px; white-space: pre-wrap; word-break: break-all; max-height: 220px; overflow: auto; }

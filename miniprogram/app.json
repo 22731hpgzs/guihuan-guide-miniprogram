@@ -20,8 +20,7 @@
         "pages/combat/index",
         "pages/redeem/index",
         "pages/calendar/index",
-        "pages/favorites/index",
-        "pages/guide-editor/index"
+        "pages/favorites/index"
       ]
     }
   ],

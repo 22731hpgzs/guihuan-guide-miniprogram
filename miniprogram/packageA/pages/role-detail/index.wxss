@@ -231,15 +231,9 @@
   box-shadow: 0 4rpx 16rpx rgba(31, 34, 64, 0.06);
 }
 
-/* ===== 深度攻略（characters.guide 字段渲染，管理员小程序内编辑） ===== */
+/* ===== 深度攻略（characters.guide 字段渲染，由网页运营后台统一维护） ===== */
 .g-head-right { display: flex; align-items: center; gap: 16rpx; }
 .g-updated { font-size: 20rpx; color: #AAB4C8; }
-.g-edit-btn {
-  font-size: 22rpx; color: #6951FF;
-  padding: 6rpx 18rpx;
-  border: 1rpx solid rgba(105,81,255,0.4);
-  border-radius: 999rpx;
-}
 .g-nav { white-space: nowrap; margin: 8rpx 0 4rpx; }
 .g-nav-item {
   display: inline-block; padding: 12rpx 28rpx; margin-right: 14rpx;
@@ -365,12 +359,4 @@
 .g-alt-row { padding: 12rpx 0; border-bottom: 1rpx dashed #EEF0F6; }
 .g-alt-swap { display: block; font-size: 24rpx; color: #E05252; font-weight: 700; margin-bottom: 4rpx; }
 .g-alt-reason { font-size: 22rpx; color: #4A5568; line-height: 1.6; }
-/* 管理员编写入口 */
-.g-admin-entry { display: flex; align-items: center; gap: 20rpx; }
-.g-admin-entry-icon {
-  width: 64rpx; height: 64rpx; line-height: 64rpx; text-align: center; border-radius: 50%;
-  background: rgba(105,81,255,0.1); color: #6951FF; font-size: 30rpx;
-}
-.g-admin-entry-main { flex: 1; display: flex; flex-direction: column; gap: 6rpx; }
-.g-admin-entry-title { font-size: 27rpx; font-weight: 700; color: #1F2240; }
-.g-admin-entry-desc { font-size: 22rpx; color: #8A93A6; }
+/* 词条编辑已迁移至网页运营后台，小程序不再提供编辑入口 */

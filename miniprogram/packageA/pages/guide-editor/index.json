@@ -1,7 +1,0 @@
-{
-  "navigationBarTitleText": "编辑攻略",
-  "navigationStyle": "custom",
-  "usingComponents": {
-    "nav-bar": "/components/nav-bar/index"
-  }
-}

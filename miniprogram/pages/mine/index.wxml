@@ -11,7 +11,7 @@
   <view class="brand-card">
     <view class="brand-glow"></view>
     <text class="brand-name">GUILUN</text>
-    <text class="brand-title" bindtap="onBrandTap">归环攻略组</text>
+    <text class="brand-title">归环攻略组</text>
     <view class="brand-line"></view>
     <text class="brand-desc">跃入时间之环 · 全平台预约中</text>
   </view>

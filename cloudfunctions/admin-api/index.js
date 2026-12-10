@@ -20,9 +20,17 @@
  *   overview / listChars / getChar / saveChar / deleteChar
  *   upload / tempUrls / deleteFile
  *   audit / auditVerify / auditFix
+ *   whoami / listAdmins / addAdmin / updateAdmin / removeAdmin
+ *   listWxAdmins / addWxAdmin / removeWxAdmin
+ *   opsOverview / opsRedeem* / opsActivity* / opsFeedback* / opsSubmission* / opsGray* / opsSync*
  */
 const cloud = require('wx-server-sdk')
 const crypto = require('crypto')
+const { AsyncLocalStorage } = require('async_hooks')
+const createOps = require('./ops.js')
+
+// 请求级上下文：把「当前操作者」带进审计日志，避免并发请求串号
+const REQ_CTX = new AsyncLocalStorage()
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
@@ -57,6 +65,10 @@ const GLOBAL_LOCK_MS = 15 * 60 * 1000
 // 安全相关集合：失败计数 + 审计日志
 const GUARD_COLL = 'admin_guard'
 const LOG_COLL = 'admin_logs'
+// 多管理员账号：owner 由 config 超管口令兜底（永远有效），其余账号存这张表
+const ADMIN_COLL = 'admin_accounts'
+const ROLE_OWNER = 'owner'
+const ROLE_ADMIN = 'admin'
 const LOG_KEEP = 500      // 日志最多保留条数，超出时按时间淘汰最旧的
 const LOG_LIST_MAX = 200  // 单次最多返回条数
 
@@ -191,6 +203,30 @@ async function verifyPassword(input) {
   return safeEq(sha256(pwd), sha256(stored))
 }
 
+/* ==================== 多管理员账号 ==================== */
+// 超管兜底：config 里的口令始终是 owner 身份，不会因为 admin_accounts 为空/被清空而把人锁在门外。
+// 其余账号：admin_accounts 集合，scrypt 加盐哈希存口令，role=owner/admin，可停用。
+function ownerIdentity() {
+  return { uid: 'owner', role: ROLE_OWNER, username: '超管口令' }
+}
+
+async function findAdminByName(username) {
+  try {
+    const r = await db.collection(ADMIN_COLL).where({ username: String(username).trim().toLowerCase() }).limit(1).get()
+    return (r.data || [])[0] || null
+  } catch (e) { return null }
+}
+
+async function verifyAdminAccount(username, password) {
+  const u = String(username || '').trim().toLowerCase()
+  const p = String(password || '')
+  if (!u || !p) return null
+  const doc = await findAdminByName(u)
+  if (!doc || doc.enabled === false || !doc.passwordHash || !doc.salt) return null
+  if (!safeEq(scryptHex(p, doc.salt), doc.passwordHash)) return null
+  return doc
+}
+
 // 把签名密钥落库（一次即可），落不下来就用派生值，不影响可用性
 async function ensureSecret(cfg) {
   if (cfg.tokenSecret) return String(cfg.tokenSecret)
@@ -209,32 +245,64 @@ async function ensureSecret(cfg) {
 }
 
 /**
- * 令牌格式：<exp 的 36 进制>.<hmac 前 40 位>
- * exp 参与签名，所以改不了过期时间；改口令会把 tokenVersion +1，旧 token 全部作废。
+ * 令牌格式 v3：<exp 36 进制>.<uid base64url>.<hmac 前 40 位>
+ * uid 参与签名，改不了身份；改口令/全部下线会 tokenVersion +1，旧 token 全部作废。
+ * 兼容 v2 两段式旧令牌（一律视为 owner），保证升级后已登录的会话不被踢出。
  */
-async function mintToken(cfg) {
+async function mintToken(cfg, identity) {
   const conf = cfg || await loadCfg()
   const secret = await ensureSecret(conf)
   const exp = Date.now() + TOKEN_TTL_MS
   const ver = Number(conf.tokenVersion || 0)
-  const sig = hmacHex(secret, 'v2|' + exp + '|' + ver).slice(0, 40)
-  return { token: exp.toString(36) + '.' + sig, expiresAt: exp, ttl: TOKEN_TTL_MS, version: ver, weak: pwdIsWeak(conf) }
+  const ident = identity || ownerIdentity()
+  const uid = String(ident.uid || 'owner')
+  const uidPart = Buffer.from(uid).toString('base64url')
+  const sig = hmacHex(secret, 'v3|' + exp + '|' + ver + '|' + uid).slice(0, 40)
+  return {
+    token: exp.toString(36) + '.' + uidPart + '.' + sig,
+    expiresAt: exp, ttl: TOKEN_TTL_MS, version: ver, weak: pwdIsWeak(conf), identity: ident
+  }
 }
 
 async function checkToken(event) {
   const raw = String(event.token || '')
-  const dot = raw.indexOf('.')
+  const parts = raw.split('.')
   const expiredMsg = '会话已失效，请重新输入口令'
-  if (dot <= 0) return { ok: false, msg: expiredMsg }
-  const exp = parseInt(raw.slice(0, dot), 36)
-  const sig = raw.slice(dot + 1)
-  if (!isFinite(exp) || sig.length !== 40) return { ok: false, msg: expiredMsg }
-
   const cfg = await loadCfg()
-  const expect = hmacHex(cfgSecret(cfg), 'v2|' + exp + '|' + Number(cfg.tokenVersion || 0)).slice(0, 40)
-  if (!safeEq(sig, expect)) return { ok: false, msg: expiredMsg }
+  const ver = Number(cfg.tokenVersion || 0)
+  const secret = cfgSecret(cfg)
+
+  // 旧格式 v2：<exp>.<sig>，一律视为 owner（兼容已发出的令牌，直到过期）
+  if (parts.length === 2) {
+    const exp2 = parseInt(parts[0], 36)
+    const sig2 = parts[1]
+    if (!isFinite(exp2) || sig2.length !== 40) return { ok: false, msg: expiredMsg }
+    if (!safeEq(sig2, hmacHex(secret, 'v2|' + exp2 + '|' + ver).slice(0, 40))) return { ok: false, msg: expiredMsg }
+    if (Date.now() > exp2) return { ok: false, msg: '会话已过期，请重新输入口令' }
+    return { ok: true, expiresAt: exp2, remainMs: exp2 - Date.now(), nearExpire: (exp2 - Date.now()) < TOKEN_SOON_MS, identity: ownerIdentity() }
+  }
+
+  if (parts.length !== 3) return { ok: false, msg: expiredMsg }
+  const exp = parseInt(parts[0], 36)
+  let uid = ''
+  try { uid = Buffer.from(parts[1], 'base64url').toString('utf8') } catch (e) { return { ok: false, msg: expiredMsg } }
+  const sig = parts[2]
+  if (!isFinite(exp) || !uid || sig.length !== 40) return { ok: false, msg: expiredMsg }
+  if (!safeEq(sig, hmacHex(secret, 'v3|' + exp + '|' + ver + '|' + uid).slice(0, 40))) return { ok: false, msg: expiredMsg }
   if (Date.now() > exp) return { ok: false, msg: '会话已过期，请重新输入口令' }
-  return { ok: true, expiresAt: exp, remainMs: exp - Date.now(), nearExpire: (exp - Date.now()) < TOKEN_SOON_MS }
+
+  let identity
+  if (uid === 'owner') {
+    identity = ownerIdentity()
+  } else {
+    const id = uid.replace(/^adm_/, '')
+    const doc = await db.collection(ADMIN_COLL).doc(id).get().catch(function () { return null })
+    if (!doc || !doc.data || doc.data.enabled === false) {
+      return { ok: false, msg: '账号已被停用或删除，请重新登录' }
+    }
+    identity = { uid: uid, role: doc.data.role === ROLE_OWNER ? ROLE_OWNER : ROLE_ADMIN, username: doc.data.username || uid }
+  }
+  return { ok: true, expiresAt: exp, remainMs: exp - Date.now(), nearExpire: (exp - Date.now()) < TOKEN_SOON_MS, identity: identity }
 }
 
 /* ==================== 登录失败限流 ==================== */
@@ -406,6 +474,10 @@ async function writeLog(entry) {
     detail: String(entry.detail || '').slice(0, 300),
     ua: String(entry.ua || '').slice(0, 120)
   }
+  const ctxOp = (REQ_CTX.getStore() || {}).op || {}
+  doc.operator = String(entry.operator || ctxOp.username || ctxOp.uid || 'system').slice(0, 40)
+  doc.operatorUid = String(entry.operatorUid || ctxOp.uid || '').slice(0, 60)
+  doc.operatorRole = String(entry.operatorRole || ctxOp.role || '').slice(0, 12)
   try {
     await addWithEnsure(LOG_COLL, doc)
   } catch (e) {
@@ -534,9 +606,24 @@ async function handleAction(event) {
         }
       }
 
-      if (!await verifyPassword(event.password)) {
+      // 两种登录方式：
+      //   1) 只传 password → 超管口令（owner 兜底，永远有效，防止账号被清空后锁死）
+      //   2) username + password → admin_accounts 里的独立账号
+      const uname = String(event.username || '').trim()
+      let identity = null
+      if (uname) {
+        const doc = await verifyAdminAccount(uname, event.password)
+        if (doc) {
+          identity = { uid: 'adm_' + doc._id, role: doc.role === ROLE_OWNER ? ROLE_OWNER : ROLE_ADMIN, username: doc.username }
+          await db.collection(ADMIN_COLL).doc(doc._id).update({ data: { lastLoginAt: Date.now() } }).catch(function () {})
+        }
+      } else if (await verifyPassword(event.password)) {
+        identity = ownerIdentity()
+      }
+
+      if (!identity) {
         const st = await guardFail(ip)
-        await writeLog({ action: 'login', result: 'fail', ip: ip, ua: ua, detail: '口令错误' })
+        await writeLog({ action: 'login', result: 'fail', ip: ip, ua: ua, detail: uname ? '账号或口令错误（' + uname + '）' : '口令错误' })
         if (st.lockedUntil || st.globalLockedUntil) {
           const sec = st.retryAfter || st.globalRetryAfter
           const min = Math.max(1, Math.ceil(sec / 60))
@@ -554,10 +641,16 @@ async function handleAction(event) {
         }
       }
 
+      const store = REQ_CTX.getStore()
+      if (store) store.op = identity
       await guardReset(ip)
       const cfg = await loadCfg()
-      const tk = await mintToken(cfg)
-      await writeLog({ action: 'login', result: 'ok', ip: ip, ua: ua, detail: pwdIsWeak(cfg) ? '使用默认口令' : '' })
+      const tk = await mintToken(cfg, identity)
+      await writeLog({
+        action: 'login', result: 'ok', ip: ip, ua: ua,
+        operator: identity.username, operatorUid: identity.uid, operatorRole: identity.role,
+        detail: uname ? '账号登录' : (pwdIsWeak(cfg) ? '超管口令（默认口令）' : '超管口令')
+      })
       return {
         code: 0,
         data: {
@@ -566,6 +659,7 @@ async function handleAction(event) {
           ttl: tk.ttl,
           version: tk.version,
           weak: tk.weak,
+          identity: identity,
           env: cloud.DYNAMIC_CURRENT_ENV
         }
       }
@@ -576,6 +670,8 @@ async function handleAction(event) {
     if (!auth.ok) {
       return { code: 401, msg: auth.msg || '登录已失效，请重新输入口令', data: { relock: true } }
     }
+    const store = REQ_CTX.getStore()
+    if (store) store.op = auth.identity
     const ip = ipOf(event)
     const ua = ((event.headers || {})['user-agent'] || (event.headers || {})['User-Agent'] || '')
 
@@ -654,7 +750,7 @@ async function handleAction(event) {
       }
 
       await guardReset(ip)
-      const tk = await mintToken(await loadCfg())
+      const tk = await mintToken(await loadCfg(), auth.identity)
       await writeLog({ action: 'changePassword', result: 'ok', ip: ip, ua: ua, detail: '口令已更新，其它会话失效' })
       return {
         code: 0,
@@ -674,7 +770,7 @@ async function handleAction(event) {
         return { code: 500, msg: '写入失败：' + e.message }
       }
 
-      const tk = await mintToken(await loadCfg())
+      const tk = await mintToken(await loadCfg(), auth.identity)
       await writeLog({ action: 'revokeAll', result: 'ok', ip: ip, ua: ua, detail: '其余会话已强制下线' })
       return {
         code: 0,
@@ -1044,6 +1140,14 @@ async function handleAction(event) {
       return { code: 0, msg: '已修复', from: value, to: fileID, updated: (res && res.stats && res.stats.updated) || 0 }
     }
 
+    // ---------- 运营管理（账号 / 小程序名单 / 兑换码 / 活动 / 工单 / 投稿 / 灰度 / 同步） ----------
+    const ops = createOps({
+      db: db, cloud: cloud, writeLog: writeLog, loadCfg: loadCfg,
+      addWithEnsure: addWithEnsure, checkNewPwd: checkNewPwd, ADMIN_COLL: ADMIN_COLL
+    })
+    const opsResult = await ops(action, event, auth, ip, ua)
+    if (opsResult) return opsResult
+
     return { code: 400, msg: '未知操作：' + action }
   } catch (err) {
     console.error('[admin-api]', action, err)
@@ -1082,7 +1186,7 @@ function corsHeaders(origin) {
 exports.main = async (event, context) => {
   event = event || {}
   const isHttp = !!(event.httpMethod || event.requestContext || typeof event.body === 'string')
-  if (!isHttp) return handleAction(event)
+  if (!isHttp) return REQ_CTX.run({}, function () { return handleAction(event) })
 
   const headers = event.headers || {}
   const origin = headers.origin || headers.Origin || ''
@@ -1115,6 +1219,6 @@ exports.main = async (event, context) => {
     payload.requestContext = event.requestContext
   }
 
-  const result = await handleAction(payload)
+  const result = await REQ_CTX.run({}, function () { return handleAction(payload) })
   return { statusCode: 200, headers: hdrs, body: JSON.stringify(result) }
 }
