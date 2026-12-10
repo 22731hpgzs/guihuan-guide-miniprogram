@@ -4,6 +4,12 @@ const CONFIG = require('../../utils/config.js')
 const MOCK = require('../../utils/mock.js')
 const storage = require('../../utils/storage.js')
 
+// 分区标题：分区名本身已含「攻略」时不再重复追加（如「角色攻略」不应变成「角色攻略攻略」）
+function categoryTitle(name) {
+  if (!name) return '全部攻略'
+  return /攻略$/.test(name) ? name : name + '攻略'
+}
+
 Page({
   // 图片加载失败 → 占位图（data-patch 为 setData 路径，全局防重复）
   onImgError(e) {
@@ -62,7 +68,7 @@ Page({
       const catName = this.data.categories.find(c => c.key === cat)
       this.setData({
         currentCat: cat,
-        currentCatName: catName ? catName.name + '攻略' : '全部攻略'
+        currentCatName: categoryTitle(catName && catName.name)
       })
     }
     this.loadArticles()
@@ -168,7 +174,7 @@ Page({
     const catName = this.data.categories.find(c => c.key === cat)
     this.setData({
       currentCat: this.data.currentCat === cat ? '' : cat,
-      currentCatName: this.data.currentCat === cat ? '全部攻略' : (catName ? catName.name + '攻略' : '全部攻略')
+      currentCatName: this.data.currentCat === cat ? '全部攻略' : categoryTitle(catName && catName.name)
     })
     // 任务30：持久化分类筛选
     storage.setFilter('guide', { currentCat: this.data.currentCat })
