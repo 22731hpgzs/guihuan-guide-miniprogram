@@ -57,19 +57,24 @@
 .stat-chip-search { color: #6951FF; border-color: rgba(105,81,255,0.35); }
 .stat-chip-icon { font-size: 22rpx; color: #6951FF; }
 
-/* ===== 百科分类（2×2） ===== */
+/* ===== 百科分类（2×2） =====
+   真机兼容：不再用 flex gap + calc(50% - 8rpx) 这种「精确凑满 100%」的写法。
+   真机 rpx→px 取整后两个卡片加间距会溢出 1px，flex-wrap 直接换行 → 两列退化成单列。
+   改为 48% 固定宽度（合计 96%，留 4% 余量）+ margin-bottom 控制行距。 */
 .cat-grid {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16rpx;
+  display: flex; flex-direction: row; flex-wrap: wrap;
+  justify-content: space-between; align-content: flex-start;
 }
 .cat-card {
-  width: calc(50% - 8rpx);
+  width: 48%;
   box-sizing: border-box;
   padding: 26rpx 24rpx;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 6rpx;
+  margin-bottom: 16rpx;
+  display: flex; flex-direction: column; align-items: flex-start;
 }
-.cat-icon { font-size: 40rpx; line-height: 1.2; }
-.cat-name { font-size: 28rpx; font-weight: 600; color: #1F2240; }
-.cat-count { font-size: 20rpx; color: #66718B; }
+.cat-icon { font-size: 40rpx; line-height: 1.2; display: block; }
+.cat-name { font-size: 28rpx; font-weight: 600; color: #1F2240; display: block; margin-top: 6rpx; }
+.cat-count { font-size: 20rpx; color: #66718B; display: block; margin-top: 4rpx; }
 
 /* ===== 使用说明 ===== */
 .guide-card { padding: 28rpx; }
@@ -126,13 +131,16 @@
   box-shadow: 0 4rpx 14rpx rgba(105,81,255,0.28);
 }
 
-/* ===== 图鉴大图网格 ===== */
-.char-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16rpx; }
+/* ===== 图鉴大图网格（同上：真机两列兼容，48% 宽度 + margin 行距，不用 gap/calc 精确凑满） ===== */
+.char-grid {
+  display: flex; flex-direction: row; flex-wrap: wrap;
+  justify-content: space-between; align-content: flex-start;
+}
 .char-card {
-  width: calc(50% - 8rpx);
+  width: 48%;
   box-sizing: border-box;
   overflow: hidden;
-  margin-bottom: 0;
+  margin-bottom: 16rpx;
 }
 .char-cover { width: 100%; height: 300rpx; background: #EEF1F8; display: block; }
 .char-meta { padding: 16rpx 18rpx 20rpx; }
