@@ -79,6 +79,21 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .dot.err { background: var(--err); }
 
+/* 连接状态：默认只显示「已连接」，点状态徽标才展开接口地址 */
+.conn-editor { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.conn-editor[hidden] { display: none; }
+.conn-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,0.06); color: var(--text);
+  border: 1px solid rgba(255,255,255,0.14); border-radius: 999px;
+  padding: 8px 14px; font-size: 13px;
+}
+.conn-pill:hover { background: rgba(255,255,255,0.12); color: var(--title); }
+.conn-pill.on { border-color: rgba(74,222,128,.45); color: var(--ok); }
+.conn-pill.err { border-color: rgba(255,107,107,.5); color: var(--err); }
+.conn-caret { font-size: 12px; opacity: .65; transition: transform .18s; }
+.conn-pill.open .conn-caret { transform: rotate(180deg); }
+
 /* 主体 */
 main { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
 @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
@@ -297,12 +312,18 @@ details[open] summary { margin-bottom: 10px; }
   <header class="glass">
     <h1>归环攻略组 · <span>运营后台</span></h1>
     <div class="spacer"></div>
-    <div class="field">
-      接口
-      <input type="text" id="apiUrl" value="https://cloud1-d0g9a165t9da7d7c9-1473310713.ap-shanghai.app.tcloudbase.com/admin-api" style="width:430px">
+    <!-- 接口地址默认收起：进入后台只显示「已连接」；点右侧状态徽标才展开，连接失败时自动展开 -->
+    <div class="conn-editor" id="connEditor" hidden>
+      <div class="field">
+        接口
+        <input type="text" id="apiUrl" value="https://cloud1-d0g9a165t9da7d7c9-1473310713.ap-shanghai.app.tcloudbase.com/admin-api" style="width:430px">
+      </div>
+      <button class="btn-primary" id="btnConnect">连接后台</button>
+      <button class="btn-ghost" id="btnHideConn" type="button">收起</button>
     </div>
-    <button class="btn-primary" id="btnConnect">连接后台</button>
-    <div class="field"><span class="dot" id="dot"></span><span id="connText">未连接</span></div>
+    <button class="conn-pill" id="connPill" type="button" title="点击展开接口设置">
+      <span class="dot" id="dot"></span><span id="connText">未连接</span><span class="conn-caret" aria-hidden="true">⌄</span>
+    </button>
   </header>
 
   <nav class="tabs glass">
@@ -418,8 +439,8 @@ details[open] summary { margin-bottom: 10px; }
             <li>写入全靠口令换的 token，没有口令改不了任何数据</li>
           </ol>
           <div class="hint" style="margin-top:10px;">
-            换端口、换电脑、换浏览器都不用重新配置；地址栏里的「接口」地址对得上就能用。<br>
-            若要重建环境，需要重新部署 <code>admin-api</code> 并建一条 <code>/admin-api</code> 的网关路由。
+            换端口、换电脑、换浏览器都不用重新配置；接口地址已内置并自动连接，右上角显示「已连接」即正常。<br>
+            如需更换网关地址，点右上角「已连接」展开输入框修改；若要重建环境，需要重新部署 <code>admin-api</code> 并建一条 <code>/admin-api</code> 的网关路由。
           </div>
         </details>
       </section>
@@ -785,14 +806,26 @@ details[open] summary { margin-bottom: 10px; }
   }
 
   /* ---------- 连接 ---------- */
+  // 接口地址默认隐藏：只在要改地址 / 连不上时才展开，进后台只看到「已连接」
+  function setConnEditor(show) {
+    var ed = $('connEditor'), pill = $('connPill');
+    if (!ed || !pill) return;
+    ed.hidden = !show;
+    pill.classList.toggle('open', !!show);
+    pill.title = show ? '收起接口设置' : '点击展开接口设置';
+  }
+
   function finishConnect(client, baseUrl) {
     state.app = client;
     state.connected = true;
     state.mode = 'http';
     $('dot').className = 'dot on';
-    $('connText').textContent = '已连接 · 直连接口';
-    $('btnConnect').textContent = '已连接';
+    $('connText').textContent = '已连接';
+    $('connPill').classList.add('on');
+    $('connPill').classList.remove('err');
+    $('btnConnect').textContent = '重新连接';
     $('btnConnect').disabled = false;
+    setConnEditor(false);
     try { localStorage.setItem('gh_api', baseUrl) } catch (e) {}
     toast('连接成功，可以开始操作');
     refreshButtons();
@@ -809,6 +842,8 @@ details[open] summary { margin-bottom: 10px; }
     $('btnConnect').disabled = true;
     $('btnConnect').textContent = '连接中…';
     $('dot').className = 'dot';
+    $('connPill').classList.remove('on', 'err');
+    $('connText').textContent = '连接中…';
 
     var client = createApiClient(baseUrl);
     post(baseUrl, { action: 'ping' }).then(function (r) {
@@ -824,6 +859,9 @@ details[open] summary { margin-bottom: 10px; }
     state.connected = false;
     $('dot').className = 'dot err';
     $('connText').textContent = '连接失败';
+    $('connPill').classList.add('err');
+    $('connPill').classList.remove('on');
+    setConnEditor(true);   // 连不上时把地址露出来，方便排查 / 换地址
     $('btnConnect').disabled = false;
     $('btnConnect').textContent = '重试连接';
     toast('连接失败：' + msg, true);
@@ -839,7 +877,7 @@ details[open] summary { margin-bottom: 10px; }
     }
     if (hint) {
       setTimeout(function () { toast(hint, true); }, 2700);
-      $('connText').title = hint;
+      $('connPill').title = hint;
     }
   }
 
@@ -1126,6 +1164,9 @@ details[open] summary { margin-bottom: 10px; }
   });
 
   $('btnConnect').addEventListener('click', connect);
+  $('connPill').addEventListener('click', function () { setConnEditor($('connEditor').hidden); });
+  $('btnHideConn').addEventListener('click', function () { setConnEditor(false); });
+  setConnEditor(false);   // 初始只显示状态徽标，不显示长接口地址
   $('apiUrl').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') connect();
   });
