@@ -56,7 +56,9 @@
     var code = String((e && e.code) || '');
     if (code === '42P01') return '云端数据表不存在，请先在云服务里建表';
     if (code === '42501') return '没有云端读写权限（RLS 拒绝）';
-    if (code === '23505') return '这条日志已在云端，无需重复同步';
+    if (code === '23505' || /DATABASE_23505|duplicate key|409|conflict/i.test(msg + code)) {
+      return '这条日志已在云端，无需重复同步';
+    }
     if (/401|credential|MISSING_CREDENTIALS/i.test(msg + code)) return '云服务凭证被拒绝，请联系平台';
     if (/origin|forbidden|403/i.test(msg)) return '来源域名与云服务预留域名不匹配';
     if (/Failed to fetch|NetworkError|load failed|Network request/i.test(msg)) return '连不上云服务，检查网络后重试';
@@ -142,11 +144,28 @@
         .map(function (it) { return it.row; });
 
       if (!batch.length) return { inserted: 0, total: (rows || []).length };
+      // list(100) 只能看到最近 100 条云端记录，更早的 origin_id 不在 seen 里。
+      // 用 resolution=ignore-duplicates（不带 on_conflict）生成 ON CONFLICT DO NOTHING，
+      // 让数据库自己跳过重复行；origin_id 上是「部分唯一索引」，指定 on_conflict 反而会
+      // 因为推断不到 arbiter index 而报错。
       return Promise.resolve(
-        S.client.database.from(TABLE).insert(batch)
+        S.client.database.from(TABLE).upsert(batch, { ignoreDuplicates: true })
       ).then(unwrap).then(function () {
         return { inserted: batch.length, total: (rows || []).length };
       }).catch(function (e) {
+        // 老版本 SDK 没有 upsert 时降级：逐条写，冲突的那条视作「已在云端」
+        if (/upsert is not a function/i.test(String(e && e.message))) {
+          return batch.reduce(function (chain, row) {
+            return chain.then(function (n) {
+              return Promise.resolve(S.client.database.from(TABLE).insert(row))
+                .then(unwrap)
+                .then(function () { return n + 1 })
+                .catch(function () { return n });  // 唯一键冲突 = 已同步过
+            });
+          }, Promise.resolve(0)).then(function (n) {
+            return { inserted: n, total: (rows || []).length };
+          });
+        }
         throw new Error('同步失败：' + explain(e));
       });
     });
