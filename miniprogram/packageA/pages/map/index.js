@@ -27,7 +27,18 @@ Page({
     reportingMarker: null,
     mapLoading: true,
     isLowDevice: false,
-    isDemo: false
+    isDemo: false,
+    // ===== 物资筛选侧边栏 =====
+    // 未自定义时默认全显；一旦玩家勾选过，就只显示选中的物资。
+    // 选择只存本机（本小程序无登录体系，不上传用户标识）。
+    visibleGroups: [],
+    resourceSearch: '',
+    selectedResources: {},
+    resourceCustomized: false,
+    resourceTotal: 0,
+    resourceSelectedCount: 0,
+    visibleMarkerCount: 0,
+    onlySelectedMode: false
   },
 
   // 非响应式数据（不放在data里避免频繁setData）
@@ -49,6 +60,7 @@ Page({
   _renderRAF: null,
   _needsRender: false,
   _collectedIds: [],
+  _catalog: null, // 物资目录（非响应式，避免大对象进 setData）
 
   onLoad(options) {
     this.data.currentVersion = app.globalData.gameVersion
@@ -59,6 +71,7 @@ Page({
   },
 
   // ============ 弹窗开关（WXML 事件绑定必须是函数） ============
+  // 沿用 showLayerPanel 命名：该开关已从「粗粒度图层面板」升级为「物资筛选侧边栏」
   toggleLayerPanel() {
     this.setData({ showLayerPanel: !this.data.showLayerPanel })
   },
@@ -141,6 +154,10 @@ Page({
       })
 
       const region = data.regions[0] || { name: '互动地图' }
+      // 物资目录 + 恢复本机上次勾选（同一物资多个刷新点合并为一条可勾选项）
+      const catalog = MAP_DATA.buildResourceCatalog(markers, data.layers)
+      this._catalog = catalog
+      const saved = this.restoreSelection(catalog.keys)
       this._collectedIds = collectedIds
       this.setData({
         currentRegion: region,
@@ -149,10 +166,79 @@ Page({
         visibleLayers: visibleLayers,
         collectedCount: markers.filter(m => m.collected).length,
         isDemo: data.isDemo,
-        mapLoading: false
+        mapLoading: false,
+        selectedResources: saved.selected,
+        resourceCustomized: saved.customized
       })
+      this.rebuildSidebarView()
       this.loadRegionImage(region)
       this.scheduleRender()
+    })
+  },
+
+  // ============ 物资筛选侧边栏 ============
+  // 恢复本机勾选；忽略已不在当前目录里的旧 key（换版本/换底图后不会产生脏选择）
+  restoreSelection(validKeys) {
+    let saved = null
+    try {
+      saved = wx.getStorageSync('map_resource_selection_' + this.data.currentVersion)
+    } catch (e) {}
+    const valid = {}
+    ;(validKeys || []).forEach(k => { valid[k] = true })
+    const selected = {}
+    if (saved && saved.customized && saved.selected && typeof saved.selected === 'object') {
+      Object.keys(saved.selected).forEach(k => {
+        if (valid[k] && saved.selected[k] === true) selected[k] = true
+      })
+      return { selected: selected, customized: true }
+    }
+    return { selected: selected, customized: false }
+  },
+
+  persistSelection() {
+    try {
+      wx.setStorageSync('map_resource_selection_' + this.data.currentVersion, {
+        customized: this.data.resourceCustomized,
+        selected: this.data.selectedResources
+      })
+    } catch (e) {}
+  },
+
+  // 统一重算侧边栏视图：分组总闸、逐项勾选态、搜索/只看已选过滤、计数
+  rebuildSidebarView() {
+    // 每次重算目录，保证「已收集」标记、点位数量随收集操作实时更新
+    this._catalog = MAP_DATA.buildResourceCatalog(this.data.markers, this.data.layers)
+    const catalog = this._catalog
+    const selected = this.data.selectedResources
+    const customized = this.data.resourceCustomized
+    const groupOn = this.data.visibleLayers
+    const kw = (this.data.resourceSearch || '').trim().toLowerCase()
+    const only = this.data.onlySelectedMode
+
+    const groups = catalog.groups.map(g => {
+      const items = g.items.filter(it => {
+        const checked = customized ? selected[it.id] === true : true
+        if (only && !checked) return false
+        if (!kw) return true
+        return (it.title + ' ' + it.desc + ' ' + g.name).toLowerCase().indexOf(kw) >= 0
+      }).map(it => Object.assign({}, it, {
+        checked: customized ? selected[it.id] === true : true
+      }))
+      return Object.assign({}, g, { on: groupOn[g.id] !== false, items: items, matched: items.length })
+    }).filter(g => g.items.length > 0)
+
+    const selectedCount = customized
+      ? catalog.keys.filter(k => selected[k] === true).length
+      : catalog.total
+    const visibleMarkerCount = MAP_DATA.filterBySelection(this.data.markers, {
+      selected: selected, customized: customized, groupOn: groupOn
+    }).length
+
+    this.setData({
+      visibleGroups: groups,
+      resourceTotal: catalog.total,
+      resourceSelectedCount: selectedCount,
+      visibleMarkerCount: visibleMarkerCount
     })
   },
 
@@ -253,6 +339,18 @@ Page({
 
     this.renderTiles(ctx, w, h)
     this.renderMarkers(ctx, w, h)
+
+    // 玩家清空了物资选择：给一句明确指引，避免误以为地图数据丢了
+    if (this.data.resourceCustomized && this.data.visibleMarkerCount === 0) {
+      ctx.fillStyle = 'rgba(247,249,255,0.78)'
+      ctx.font = '14px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('当前未勾选任何物资', w / 2, h / 2 - 12)
+      ctx.fillStyle = 'rgba(170,184,222,0.7)'
+      ctx.font = '12px sans-serif'
+      ctx.fillText('点左侧「物资」挑选要显示的条目', w / 2, h / 2 + 14)
+      ctx.textAlign = 'left'
+    }
   },
 
   // 渲染底图：region.image 有图就画真实底图，无图画增强示意网格（带明确水印）
@@ -328,10 +426,13 @@ Page({
     ctx.textAlign = 'left'
   },
 
-  // 获取可见点位
+  // 可见点位 = 图层总闸 + 物资勾选（两级叠加，统一收敛到 map-data.js 纯函数）
   getVisibleMarkers() {
-    const vl = this.data.visibleLayers
-    return this.data.markers.filter(m => vl[m.layerId] !== false && m.status !== 'deprecated')
+    return MAP_DATA.filterBySelection(this.data.markers, {
+      selected: this.data.selectedResources,
+      customized: this.data.resourceCustomized,
+      groupOn: this.data.visibleLayers
+    })
   },
 
   // 渲染点位
@@ -578,14 +679,99 @@ Page({
     this.scheduleRender()
   },
 
-  // 图层切换
-  onLayerToggle(e) {
-    const id = e.currentTarget.dataset.id
-    const vl = this.data.visibleLayers
-    vl[id] = !vl[id]
-    this.setData({ visibleLayers: vl })
+  // ===== 物资筛选交互 =====
+  // 勾选/取消某个具体物资；自动打开所属图层总闸，避免「勾了却看不到」
+  toggleResource(e) {
+    const key = e.currentTarget.dataset.key
+    if (!key) return
+    const selected = Object.assign({}, this.data.selectedResources)
+    selected[key] = !selected[key]
+    const groupOn = Object.assign({}, this.data.visibleLayers)
+    if (selected[key]) groupOn[key.split('|')[0]] = true
+    this.setData({ selectedResources: selected, resourceCustomized: true, visibleLayers: groupOn })
+    this.persistSelection()
+    this.rebuildSidebarView()
     this.scheduleRender()
-    util.track('map_layer_toggle', { layerId: id, visible: vl[id] })
+    util.track('map_resource_toggle', { key: key, selected: selected[key] })
+  },
+
+  // 整组总闸（沿用原图层开关语义）；打开整组时把该组物资一并勾上
+  onGroupToggle(e) {
+    const id = e.currentTarget.dataset.id
+    const groupOn = Object.assign({}, this.data.visibleLayers)
+    groupOn[id] = e.detail ? !!e.detail.value : !groupOn[id]
+    if (groupOn[id] && this.data.resourceCustomized && this._catalog) {
+      const selected = Object.assign({}, this.data.selectedResources)
+      this._catalog.keys.forEach(k => { if (k.split('|')[0] === id) selected[k] = true })
+      this.setData({ selectedResources: selected })
+      this.persistSelection()
+    }
+    this.setData({ visibleLayers: groupOn })
+    this.rebuildSidebarView()
+    this.scheduleRender()
+    util.track('map_layer_toggle', { layerId: id, visible: groupOn[id] })
+  },
+
+  selectAllResources() {
+    if (!this._catalog) return // 数据未加载完，避免空指针
+    const selected = {}
+    const groupOn = Object.assign({}, this.data.visibleLayers)
+    this._catalog.keys.forEach(k => { selected[k] = true })
+    Object.keys(groupOn).forEach(id => { groupOn[id] = true })
+    this.setData({ selectedResources: selected, resourceCustomized: true, visibleLayers: groupOn })
+    this.afterBulkChange()
+  },
+
+  clearAllResources() {
+    this.setData({ selectedResources: {}, resourceCustomized: true })
+    this.afterBulkChange()
+    wx.showToast({ title: '已清空，地图暂不显示点位', icon: 'none' })
+  },
+
+  // 反选基于「当前实际显示集合」：未自定义时视为全选，反选后为全不选
+  invertResources() {
+    if (!this._catalog) return
+    const keys = this._catalog.keys
+    const customized = this.data.resourceCustomized
+    const current = customized ? this.data.selectedResources
+      : keys.reduce((a, k) => { a[k] = true; return a }, {})
+    const selected = {}
+    keys.forEach(k => { if (current[k] !== true) selected[k] = true })
+    const groupOn = Object.assign({}, this.data.visibleLayers)
+    Object.keys(groupOn).forEach(id => { groupOn[id] = true })
+    this.setData({ selectedResources: selected, resourceCustomized: true, visibleLayers: groupOn })
+    this.afterBulkChange()
+  },
+
+  // 恢复默认：回到「未自定义 → 按图层默认全显」，并清掉本机偏好
+  resetResources() {
+    this.setData({
+      selectedResources: {}, resourceCustomized: false,
+      resourceSearch: '', onlySelectedMode: false
+    })
+    this.afterBulkChange()
+    wx.showToast({ title: '已恢复默认显示', icon: 'none' })
+  },
+
+  afterBulkChange() {
+    this.persistSelection()
+    this.rebuildSidebarView()
+    this.scheduleRender()
+  },
+
+  onResourceSearch(e) {
+    this.setData({ resourceSearch: e.detail.value })
+    this.rebuildSidebarView()
+  },
+
+  clearSearch() {
+    this.setData({ resourceSearch: '' })
+    this.rebuildSidebarView()
+  },
+
+  toggleOnlySelected() {
+    this.setData({ onlySelectedMode: !this.data.onlySelectedMode })
+    this.rebuildSidebarView()
   },
 
   // 收集（仅本地标记并持久化到本机：本小程序无登录体系，不向云端上传用户标识）
@@ -603,6 +789,7 @@ Page({
     })
     this.scheduleRender()
     this.saveLocalCollected()
+    this.rebuildSidebarView() // 同步侧边栏里的「已收集」标记
     util.track('map_collect', { markerId: marker._id })
     wx.showToast({ title: next ? '已收集' : '已取消', icon: 'none' })
   },

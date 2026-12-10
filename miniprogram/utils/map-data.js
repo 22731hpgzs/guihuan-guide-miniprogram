@@ -163,6 +163,102 @@ function fetchMapData(opts) {
   })
 }
 
+/* ============ 物资筛选（侧边栏） ============
+ * 「物资」= 同一图层下「同名点位」归为一类（layerId|title）。
+ * 真实地图里同一种资源往往有多个刷新点，玩家要选的是「这次要找什么」，
+ * 而不是「某个坐标」，所以按名称去重归组，勾选后该物资的所有点位一起显示。
+ * 本节全部为纯函数，不依赖 wx API，可在 Node 环境下单测。
+ */
+
+/** 物资唯一键：图层 + 名称 */
+function resourceKey(m) {
+  return (m && m.layerId ? m.layerId : '') + '|' + (m && m.title ? m.title : '')
+}
+
+/**
+ * 生成侧边栏物资目录。
+ * @param {Array} markers 页面已加工的点位（含 layerName / layerColor / collected）
+ * @param {Array} layers   图层定义，决定分组顺序
+ * @returns {{groups: Array, keys: Array, total: Number}}
+ *   groups: [{ id, name, icon, color, count, items: [{ id, title, desc, count, collected, markerIds }] }]
+ */
+function buildResourceCatalog(markers, layers) {
+  var list = Array.isArray(markers) ? markers : []
+  var defs = Array.isArray(layers) ? layers : []
+  var byLayer = {}
+  var order = []
+
+  // 先按图层配置建组，保证侧边栏顺序与后台一致
+  defs.forEach(function (l) {
+    if (!l || !l._id || byLayer[l._id]) return
+    byLayer[l._id] = {
+      id: l._id, name: l.name || '未命名', icon: l.icon || '✦',
+      color: l.color || '', items: [], _index: {}
+    }
+    order.push(l._id)
+  })
+
+  list.forEach(function (m) {
+    if (!m || m.status === 'deprecated') return
+    var lid = m.layerId || ''
+    if (!byLayer[lid]) {
+      // 图层配置缺失时兜底建组，避免点位在侧边栏里凭空消失
+      byLayer[lid] = {
+        id: lid, name: m.layerName || '其它', icon: '✦',
+        color: m.layerColor || '', items: [], _index: {}
+      }
+      order.push(lid)
+    }
+    var g = byLayer[lid]
+    var key = resourceKey(m)
+    if (!g._index[key]) {
+      g._index[key] = {
+        id: key, title: m.title || '未命名点位', desc: m.desc || '',
+        count: 0, collected: false, markerIds: []
+      }
+      g.items.push(g._index[key])
+    }
+    var item = g._index[key]
+    item.count += 1
+    item.markerIds.push(m._id)
+    if (m.collected) item.collected = true
+    if (!item.desc && m.desc) item.desc = m.desc
+  })
+
+  var keys = []
+  var groups = order.map(function (id) {
+    var g = byLayer[id]
+    g.items.forEach(function (it) { keys.push(it.id) })
+    return {
+      id: g.id, name: g.name, icon: g.icon, color: g.color,
+      items: g.items, count: g.items.length
+    }
+  }).filter(function (g) { return g.items.length > 0 })
+
+  return { groups: groups, keys: keys, total: keys.length }
+}
+
+/**
+ * 可见点位筛选：图层总闸 + 物资勾选，两级叠加。
+ * opts = { selected, customized, groupOn }
+ *  - customized=false：玩家未自定义过 → 按图层总闸全显（尊重图层默认）
+ *  - customized=true ：只显示 selected[resourceKey]===true 的物资，且所属组必须开启
+ *  - deprecated 永远不渲染
+ */
+function filterBySelection(markers, opts) {
+  opts = opts || {}
+  var selected = opts.selected || {}
+  var customized = !!opts.customized
+  var groupOn = opts.groupOn || {}
+  var list = Array.isArray(markers) ? markers : []
+  return list.filter(function (m) {
+    if (!m || m.status === 'deprecated') return false
+    if (groupOn[m.layerId] === false) return false
+    if (!customized) return true
+    return selected[resourceKey(m)] === true
+  })
+}
+
 module.exports = {
   WORLD_UNITS: WORLD_UNITS,
   DEFAULT_SOURCE_WORLD_SIZE: DEFAULT_SOURCE_WORLD_SIZE,
@@ -171,5 +267,8 @@ module.exports = {
   DEMO_MARKERS: DEMO_MARKERS,
   normalizeMarker: normalizeMarker,
   buildDemo: buildDemo,
-  fetchMapData: fetchMapData
+  fetchMapData: fetchMapData,
+  resourceKey: resourceKey,
+  buildResourceCatalog: buildResourceCatalog,
+  filterBySelection: filterBySelection
 }

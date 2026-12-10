@@ -29,9 +29,11 @@
     <text class="loading-text">地图加载中...</text>
   </view>
 
-  <!-- 图层按钮 -->
+  <!-- 物资侧边栏入口：自定义过选择后显示已选数量角标 -->
   <view class="layer-toggle glass-panel" hover-class="hl-tap" bindtap="toggleLayerPanel">
     <text class="layer-toggle-icon">☰</text>
+    <text class="layer-toggle-label">物资</text>
+    <text class="layer-toggle-badge" wx:if="{{resourceCustomized}}">{{resourceSelectedCount}}</text>
   </view>
 
   <!-- 缩放控件 -->
@@ -44,24 +46,74 @@
   <!-- 省流标识 -->
   <view class="low-device-badge" wx:if="{{isLowDevice}}">省流模式</view>
 
-  <!-- 图层面板 -->
-  <view class="layer-panel-mask" wx:if="{{showLayerPanel}}" bindtap="closeLayerPanel">
-    <view class="layer-panel glass-panel" catchtap="">
-      <view class="panel-header">
-        <text class="panel-title">图层筛选</text>
-        <text class="panel-close" hover-class="hl-tap" bindtap="closeLayerPanel">×</text>
+  <!-- 物资筛选侧边栏：左侧滑入，右侧仍露出地图，可边看边选 -->
+  <view class="sidebar-mask" wx:if="{{showLayerPanel}}" bindtap="closeLayerPanel"></view>
+  <view class="sidebar glass-panel" wx:if="{{showLayerPanel}}">
+    <view class="sidebar-head">
+      <view class="sidebar-head-text">
+        <text class="panel-title">物资筛选</text>
+        <text class="sidebar-sub">勾选要找的物资，地图只显示选中项</text>
       </view>
-      <view class="panel-progress">
-        <text class="progress-label">收集进度</text>
-        <text class="progress-value">{{collectedCount}}/{{markers.length}}</text>
-      </view>
-      <view class="layer-list">
-        <view class="layer-item" wx:for="{{layers}}" wx:key="_id">
-          <text class="layer-icon">{{item.icon}}</text>
-          <text class="layer-name">{{item.name}}</text>
-          <switch checked="{{visibleLayers[item._id]}}" bindchange="onLayerToggle" data-id="{{item._id}}" color="#6951FF" />
+      <text class="panel-close" hover-class="hl-tap" bindtap="closeLayerPanel">×</text>
+    </view>
+
+    <!-- 搜索 -->
+    <view class="sidebar-search">
+      <text class="search-icon">⌕</text>
+      <input class="search-input" type="text" value="{{resourceSearch}}"
+        placeholder="搜索物资名称 / 描述" placeholder-style="color:#98A3BC"
+        bindinput="onResourceSearch" confirm-type="search" />
+      <text class="search-clear" wx:if="{{resourceSearch}}" bindtap="clearSearch">×</text>
+    </view>
+
+    <!-- 统计与快捷操作 -->
+    <view class="sidebar-stat">
+      <text class="stat-label">已选 <text class="stat-num">{{resourceSelectedCount}}</text>/{{resourceTotal}} 项 · 地图显示 {{visibleMarkerCount}} 个点位</text>
+      <text class="stat-only {{onlySelectedMode ? 'on' : ''}}" bindtap="toggleOnlySelected">{{onlySelectedMode ? '显示全部' : '只看已选'}}</text>
+    </view>
+    <view class="sidebar-actions">
+      <view class="act-btn" hover-class="hl-tap" bindtap="selectAllResources">全选</view>
+      <view class="act-btn" hover-class="hl-tap" bindtap="clearAllResources">清空</view>
+      <view class="act-btn" hover-class="hl-tap" bindtap="invertResources">反选</view>
+      <view class="act-btn act-reset" hover-class="hl-tap" bindtap="resetResources">重置</view>
+    </view>
+
+    <view class="panel-progress">
+      <text class="progress-label">收集进度</text>
+      <text class="progress-value">{{collectedCount}}/{{markers.length}}</text>
+    </view>
+
+    <!-- 按图层分组的具体物资清单 -->
+    <scroll-view scroll-y class="sidebar-scroll">
+      <view class="res-group" wx:for="{{visibleGroups}}" wx:key="id" wx:for-item="group">
+        <view class="res-group-head">
+          <text class="layer-icon">{{group.icon}}</text>
+          <text class="res-group-name">{{group.name}}</text>
+          <text class="res-group-count">{{group.items.length}} 项</text>
+          <switch checked="{{group.on}}" bindchange="onGroupToggle" data-id="{{group.id}}" color="#6951FF" />
+        </view>
+        <view class="res-item {{item.checked ? 'checked' : ''}}" wx:for="{{group.items}}" wx:key="id"
+          hover-class="press-scale" bindtap="toggleResource" data-key="{{item.id}}">
+          <view class="res-checkbox {{item.checked ? 'on' : ''}}">{{item.checked ? '✓' : ''}}</view>
+          <view class="res-info">
+            <view class="res-title-row">
+              <text class="res-title ellipsis">{{item.title}}</text>
+              <text class="res-collected" wx:if="{{item.collected}}">已收集</text>
+            </view>
+            <text class="res-sub">{{item.count}} 处点位 · {{item.desc}}</text>
+          </view>
         </view>
       </view>
+
+      <view class="sidebar-empty" wx:if="{{visibleGroups.length === 0}}">
+        <text class="empty-icon">⌕</text>
+        <text class="empty-text">{{resourceTotal === 0 ? '当前版本暂无物资点位' : '没有匹配的物资，换个关键词试试'}}</text>
+      </view>
+      <view class="sidebar-tip" wx:if="{{isDemo}}">当前为示意数据，接入官方点位后目录会自动替换。</view>
+    </scroll-view>
+
+    <view class="sidebar-foot">
+      <view class="popup-btn" hover-class="press-scale" bindtap="closeLayerPanel">完成 · 查看地图</view>
     </view>
   </view>
 
