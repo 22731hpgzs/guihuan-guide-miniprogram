@@ -8,6 +8,25 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const _ = db.command
 
+/**
+ * 后台删除角色时会在 deleted_chars 写一条墓碑。
+ * 小程序内置 MOCK 里还有一份角色数据，必须把已删除的 id / 名字下发给客户端，
+ * 让它在「云端列表 + 本地 MOCK 补充 + 离线兜底」三个来源里一并过滤，
+ * 否则后台删了、小程序仍会把角色补回来。集合不存在时静默返回空。
+ */
+async function readDeletedChars() {
+  try {
+    const r = await db.collection('deleted_chars').limit(1000).get()
+    const docs = r.data || []
+    return {
+      ids: docs.map(d => String(d._id || d.charId || '')).filter(Boolean),
+      names: docs.map(d => String(d.name || '')).filter(Boolean)
+    }
+  } catch (e) {
+    return { ids: [], names: [] }
+  }
+}
+
 exports.main = async (event, context) => {
   const { OPENID } = cloud.getWXContext()
 
@@ -214,7 +233,14 @@ exports.main = async (event, context) => {
         .orderBy('rarity', 'desc')
         .limit(100)
         .get()
-      return { code: 0, data: res.data }
+      const del = await readDeletedChars()
+      const delIds = new Set(del.ids)
+      const delNames = new Set(del.names)
+      // 云端结果先按墓碑过滤；deletedIds/deletedNames 一并返回，供客户端过滤本地 MOCK
+      const list = (res.data || []).filter(function (d) {
+        return !delIds.has(String(d._id)) && !(d.name && delNames.has(String(d.name)))
+      })
+      return { code: 0, data: list, deletedIds: del.ids, deletedNames: del.names }
     }
 
     // 获取角色详情
@@ -224,6 +250,13 @@ exports.main = async (event, context) => {
     // 客户端会误判成「角色不存在」并回退到本地 MOCK 的第一个角色，
     // 于是云端新增的角色（后台新建、艾丽卡等）点进去全变成「归还者」。
     if (event.action === 'getCharacterDetail') {
+      const del = await readDeletedChars()
+      if (del.ids.indexOf(String(event.id)) >= 0) {
+        return {
+          code: 404, msg: '该角色已下架', deleted: true,
+          deletedIds: del.ids, deletedNames: del.names
+        }
+      }
       const res = await db.collection('characters').doc(event.id).get()
         .catch(() => ({ data: null }))
       if (!res.data) return { code: 404, msg: '角色不存在' }
@@ -237,7 +270,11 @@ exports.main = async (event, context) => {
       } catch (e) {
         // 集合不存在 / 复合索引缺失都不影响角色详情本身
       }
-      return { code: 0, data: { character: res.data, relatedArticles } }
+      return {
+        code: 0,
+        data: { character: res.data, relatedArticles },
+        deletedIds: del.ids, deletedNames: del.names
+      }
     }
 
     // 获取PV列表

@@ -4,6 +4,46 @@ const CONFIG = require('../../utils/config.js')
 const MOCK = require('../../utils/mock.js')
 const storage = require('../../utils/storage.js')
 
+// 后台删除角色时云端会下发「墓碑」（deletedIds / deletedNames）。
+// 本地持久化一份，让列表页与详情页在所有数据来源上都尊重删除结果。
+const DELETED_KEY = 'gh_deleted_chars'
+
+function readDeleted() {
+  try {
+    const d = wx.getStorageSync(DELETED_KEY)
+    if (d && Array.isArray(d.ids)) return d
+  } catch (e) {}
+  return { ids: [], names: [] }
+}
+
+// 旧版云函数不下发墓碑字段时保留本地已有数据，绝不把已存的下架清单清空
+function saveDeleted(res) {
+  if (!res || res.code !== 0 ||
+      !Array.isArray(res.deletedIds) || !Array.isArray(res.deletedNames)) {
+    return readDeleted()
+  }
+  const d = {
+    ids: res.deletedIds.map(String),
+    names: res.deletedNames.map(String)
+  }
+  try { wx.setStorageSync(DELETED_KEY, d) } catch (e) {}
+  return d
+}
+
+// 云端列表、本地 MOCK 补充、离线兜底、缓存，统一按 id + 名字过滤已删除角色
+function filterDeleted(list, del) {
+  if (!list || !list.length) return list || []
+  if (!del || (!del.ids.length && !del.names.length)) return list
+  const ids = new Set(del.ids || [])
+  const names = new Set(del.names || [])
+  return list.filter(function (c) {
+    if (!c) return false
+    if (ids.has(String(c._id))) return false
+    if (c.name && names.has(String(c.name))) return false
+    return true
+  })
+}
+
 function enrichElementCode(item) {
   if (!item) return item
   item.elementCode = util.getElementCode(item.element)
@@ -102,22 +142,26 @@ Page({
 
   loadCharacters() {
     this.setData({ loading: true, status: 'loading' })
+    let del = readDeleted()
     const cached = util.getCache('characters')
     if (cached) {
-      this.applyList(cached)
+      this.applyList(filterDeleted(cached, del))
     }
 
     util.callCloud('login', { action: 'getCharacters' }).then(res => {
+      // 云端下发最新墓碑，先落本地（详情页、离线兜底都要用），再过滤所有来源
+      del = saveDeleted(res)
       if (res && res.code === 0 && res.data && res.data.length) {
         // 云端为主，本地 MOCK 中云端没有的角色追加进来（按 name 去重，云端优先）
         // 目的：手动新增的云端角色与本地 MOCK 角色一并展示，不因云端有数据就丢弃本地那批
         const cloudNames = new Set()
         res.data.forEach(c => { if (c && c.name) cloudNames.add(c.name) })
         const localOnly = (MOCK.characters || []).filter(c => c.name && !cloudNames.has(c.name))
-        this.applyList(res.data.concat(localOnly))
+        // 关键：MOCK 补充也必须过墓碑，否则后台删掉的角色会被本地数据「复活」
+        this.applyList(filterDeleted(res.data.concat(localOnly), del))
       } else {
-        // 云端集合为空（未灌数据）时回退本地 MOCK，避免角色列表空白
-        this.applyList(MOCK.characters)
+        // 云端集合为空（未灌数据 / 角色全被删除）时回退本地 MOCK，同样过滤已删角色
+        this.applyList(filterDeleted(MOCK.characters, del))
       }
     }).catch((err) => {
       // 任务28：真实网络异常且本地无数据 → 展示网络异常态（含重试按钮）
@@ -125,7 +169,7 @@ Page({
         this.setData({ status: 'error', loading: false })
         return
       }
-      this.applyList(MOCK.characters)
+      this.applyList(filterDeleted(MOCK.characters, del))
     }).then(() => {
       this.setData({ loading: false })
     })

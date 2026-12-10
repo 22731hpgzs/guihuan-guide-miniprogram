@@ -4,6 +4,46 @@ const CONFIG = require('../../../utils/config.js')
 const MOCK = require('../../../utils/mock.js')
 const storage = require('../../../utils/storage.js')
 
+// 与列表页共用一份「已删除角色」墓碑：后台删除后，本地 MOCK / 列表缓存都不能再把它补回来
+const DELETED_KEY = 'gh_deleted_chars'
+
+function readDeleted() {
+  try {
+    const d = wx.getStorageSync(DELETED_KEY)
+    if (d && Array.isArray(d.ids)) return d
+  } catch (e) {}
+  return { ids: [], names: [] }
+}
+
+function isRemoved(id, del) {
+  return (del.ids || []).indexOf(String(id)) >= 0
+}
+
+function isRemovedChar(c, del) {
+  if (!c) return false
+  if (isRemoved(c._id, del)) return true
+  return !!(c.name && (del.names || []).indexOf(String(c.name)) >= 0)
+}
+
+// 合并云端下发的墓碑（或 404 下架响应）到本地，供离线与后续页面复用
+function mergeDeleted(res, extraId) {
+  try {
+    const prev = readDeleted()
+    const ids = new Set(prev.ids.concat(
+      res && Array.isArray(res.deletedIds) ? res.deletedIds.map(String) : []
+    ))
+    const names = new Set(prev.names.concat(
+      res && Array.isArray(res.deletedNames) ? res.deletedNames.map(String) : []
+    ))
+    if (extraId) ids.add(String(extraId))
+    const d = { ids: Array.from(ids), names: Array.from(names) }
+    wx.setStorageSync(DELETED_KEY, d)
+    return d
+  } catch (e) {
+    return readDeleted()
+  }
+}
+
 function enrichElementCode(item) {
   if (!item) return item
   item.elementCode = util.getElementCode(item.element)
@@ -99,12 +139,19 @@ Page({
 
   loadCharacter(id) {
     this.setData({ status: 'loading' })
+    const del = readDeleted()
+    if (isRemoved(id, del)) { this.showRemoved(); return }
+
+    // 即使本地 MOCK 命中，也静默向云端复核一次是否已被后台下架：
+    // 用户可能从分享链接直接进来，本地还没有墓碑
+    this.verifyDeleted(id)
+
     // 先从本地数据查找
     let char = MOCK.characters.find(c => c._id === id)
     if (!char) {
       char = MOCK.upPool.find(c => c._id === id)
     }
-    if (char) {
+    if (char && !isRemovedChar(char, del)) {
       // 补充skills
       const fullChar = MOCK.characters.find(c => c.name === char.name && c.gender !== undefined)
       if (fullChar && fullChar.skills) {
@@ -117,12 +164,18 @@ Page({
     }
     util.callCloud('login', { action: 'getCharacterDetail', id: id }).then(res => {
       if (res && res.code === 0 && res.data) {
+        if (Array.isArray(res.deletedIds)) mergeDeleted(res)
         const remote = res.data.character || res.data
+        if (isRemovedChar(remote, readDeleted())) { this.showRemoved(); return }
         this.applyChar(remote)
+      } else if (res && res.code === 404 && res.deleted) {
+        mergeDeleted(res, id)
+        this.showRemoved()
       } else {
         this.applyMock(id)
       }
     }).catch((err) => {
+      if (isRemoved(id, readDeleted())) { this.showRemoved(); return }
       // 云端不可用时优先用列表页缓存的角色，仍显示正确的人，而不是别人的资料
       const cached = this.fromListCache(id)
       if (cached) { this.applyChar(cached); return }
@@ -135,14 +188,36 @@ Page({
     })
   },
 
+  // 静默复核：云端已下架则立刻切成下架态，并把墓碑记到本地
+  verifyDeleted(id) {
+    util.callCloud('login', { action: 'getCharacterDetail', id: id }, { silent: true }).then(res => {
+      if (res && res.code === 404 && res.deleted) {
+        mergeDeleted(res, id)
+        this.showRemoved()
+      } else if (res && res.code === 0 && Array.isArray(res.deletedIds)) {
+        mergeDeleted(res)
+      }
+    }).catch(() => { /* 云不可用时保持现有展示，不打断用户 */ })
+  },
+
+  showRemoved() {
+    this.setData({ char: null, status: 'error', relatedArticles: [] })
+    wx.showToast({ title: '该角色已下架', icon: 'none' })
+  },
+
   applyChar(char) {
-    if (char && char.guide) char.guide = decorateGuide(char.guide)
+    if (!char) return
+    // 「下架复核」是异步的，可能在本函数换图完成后才返回；两处都复查墓碑，
+    // 避免已删除角色被异步结果重新画回页面
+    if (isRemovedChar(char, readDeleted())) { this.showRemoved(); return }
+    if (char.guide) char.guide = decorateGuide(char.guide)
     const enriched = toHd(enrichChar(char))
     // 图片加载优化：详情页大图（hd 161KB）先批量换 https 链接，命中首页已缓存的链接，
     // 避免每次进详情都重新向云存储换链接
     const self = this
     util.resolveCloudUrls([enriched.cover, enriched.portrait, enriched.hd, enriched.spiritCover])
       .then(function (map) {
+        if (isRemovedChar(enriched, readDeleted())) { self.showRemoved(); return }
         const out = util.applyResolved(enriched, ['cover', 'portrait', 'hd', 'spiritCover'], map)
         self.setData({
           char: out,
@@ -163,20 +238,23 @@ Page({
   // 绝不回退到 MOCK.characters[0] —— 那会把「查不到」伪装成「归还者」，
   // 后台新建的角色、云端新增角色（如艾丽卡）点进去就会张冠李戴显示别人的资料。
   applyMock(id) {
+    const del = readDeleted()
     const local = MOCK.characters.find(c => c._id === id) ||
                   (MOCK.upPool || []).find(c => c._id === id)
-    if (local) { this.applyChar(local); return }
+    if (local && !isRemovedChar(local, del)) { this.applyChar(local); return }
     const cached = this.fromListCache(id)
     if (cached) { this.applyChar(cached); return }
+    if (isRemoved(id, del)) { this.showRemoved(); return }
     this.setData({ char: null, status: 'error' })
     wx.showToast({ title: '角色资料加载失败，点重试再试一次', icon: 'none' })
   },
 
-  // 列表页拿到角色数据后按 id 缓存一份，供详情页云端失败时兜底
+  // 列表页拿到角色数据后按 id 缓存一份，供详情页云端失败时兜底；已下架的角色不兜底
   fromListCache(id) {
     try {
       const list = wx.getStorageSync('gh_char_list') || []
-      return list.find(c => c && c._id === id) || null
+      const del = readDeleted()
+      return list.find(c => c && c._id === id && !isRemovedChar(c, del)) || null
     } catch (e) { return null }
   },
 
@@ -230,7 +308,9 @@ Page({
 
   // 云端深度攻略合并：仅补 guide/tagline/positions/images 四个运营维护字段，不动基础信息
   mergeCloudGuide(id) {
+    if (isRemoved(id, readDeleted())) return   // 已下架角色不再拉攻略
     util.callCloud('feedback', { action: 'getGuide', id: id }).then(res => {
+      if (isRemoved(id, readDeleted())) return   // 异步返回时可能已被标记为下架
       if (res && res.code === 0 && res.data && res.data.guide) {
         const patch = {}
         patch['char.guide'] = decorateGuide(res.data.guide)

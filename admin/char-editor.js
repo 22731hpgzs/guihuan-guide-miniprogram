@@ -957,22 +957,94 @@
     });
   }
 
+  /* ================= 删除确认 =================
+   * 不用原生 prompt：内嵌浏览器 / 预览面板常会直接吞掉 dialog（返回 null），
+   * 表现就是「点删除没反应」。改成页内弹窗，并提供「填入 ID」避免手输误差。
+   */
+  function confirmDelete(id, name, onOk) {
+    var mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(12,16,28,.72);' +
+      'display:flex;align-items:center;justify-content:center;padding:20px';
+    var box = document.createElement('div');
+    box.style.cssText = 'width:min(430px,100%);background:#fff;border-radius:14px;padding:22px 24px;' +
+      'box-shadow:0 18px 60px rgba(0,0,0,.35);color:#1c2333;font-size:13px';
+    box.innerHTML =
+      '<div style="font-size:17px;font-weight:700;margin-bottom:10px">删除角色</div>' +
+      '<div style="line-height:1.75;color:#5b6478;margin-bottom:14px">' +
+        '将删除「' + esc(name || id) + '」的数据库文档。云存储图片会保留；' +
+        '小程序端会同步下架，不再显示该角色。<br>' +
+        '请输入角色 ID 二次确认：<b style="color:#c0392b;user-select:all">' + esc(id) + '</b></div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
+        '<input id="ghDelInput" type="text" autocomplete="off" spellcheck="false" placeholder="输入角色 ID" ' +
+          'style="flex:1;min-width:0;padding:9px 11px;border:1px solid #d6dbe5;border-radius:8px;font-size:13px;outline:none">' +
+        '<button id="ghDelFill" type="button" style="padding:9px 12px;border:1px solid #d6dbe5;' +
+          'background:#f5f7fa;border-radius:8px;font-size:12px;cursor:pointer;white-space:nowrap">填入 ID</button>' +
+      '</div>' +
+      '<div id="ghDelErr" style="display:none;color:#c0392b;font-size:12px;margin-bottom:10px"></div>' +
+      '<div style="display:flex;justify-content:flex-end;gap:10px">' +
+        '<button id="ghDelCancel" type="button" style="padding:9px 16px;border:1px solid #d6dbe5;' +
+          'background:#fff;border-radius:8px;font-size:13px;cursor:pointer">取消</button>' +
+        '<button id="ghDelOk" type="button" style="padding:9px 16px;border:0;background:#c0392b;' +
+          'color:#fff;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">确认删除</button>' +
+      '</div>';
+    mask.appendChild(box);
+    document.body.appendChild(mask);
+
+    var input = box.querySelector('#ghDelInput');
+    var err = box.querySelector('#ghDelErr');
+    function onKey(e) {
+      if (e.key === 'Escape') close();
+      else if (e.key === 'Enter') submit();
+    }
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      if (mask.parentNode) mask.parentNode.removeChild(mask);
+    }
+    function submit() {
+      var typed = String(input.value || '').trim();
+      if (typed !== String(id)) {
+        err.textContent = 'ID 不匹配（区分大小写、不要带空格），已阻止删除';
+        err.style.display = 'block';
+        input.focus();
+        return;
+      }
+      close();
+      onOk(typed);
+    }
+    box.querySelector('#ghDelFill').addEventListener('click', function () {
+      input.value = String(id);
+      err.style.display = 'none';
+      input.focus();
+      input.select();
+    });
+    box.querySelector('#ghDelCancel').addEventListener('click', close);
+    box.querySelector('#ghDelOk').addEventListener('click', submit);
+    mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+    document.addEventListener('keydown', onKey);
+    input.focus();
+  }
+
   function deleteChar() {
     var f = S.form;
     if (!f || f.isNew) return;
-    if (!confirm('删除「' + (f.name || f.id) + '」？\n\n只删数据库文档，云存储图片会保留。\n相关攻略、收藏会一起失效。')) return;
-    var typed = prompt('请输入角色 ID 二次确认删除：\n' + f.id);
-    if (typed !== f.id) { toast('确认不匹配，已取消'); return; }
-    call('deleteChar', { id: f.id, confirmId: typed }).then(function () {
-      toast('已删除');
-      S.currentId = '';
-      S.doc = null;
-      S.form = null;
-      $('charForm').hidden = true;
-      $('charEditorEmpty').hidden = false;
-      return loadList();
-    }).catch(function (e) {
-      toast('删除失败：' + (e.message || e), true);
+    var id = String(f.id || '').trim();
+    if (!id) { toast('缺少角色 ID，无法删除', true); return; }
+    confirmDelete(id, f.name, function (typed) {
+      S.busy = true;
+      call('deleteChar', { id: id, confirmId: typed }).then(function () {
+        toast('已删除，小程序端将不再显示该角色');
+        S.currentId = '';
+        S.doc = null;
+        S.form = null;
+        S.dirty = false;
+        $('charForm').hidden = true;
+        $('charEditorEmpty').hidden = false;
+        return loadList();
+      }).catch(function (e) {
+        toast('删除失败：' + (e.message || e), true);
+      }).then(function () {
+        S.busy = false;
+      });
     });
   }
 

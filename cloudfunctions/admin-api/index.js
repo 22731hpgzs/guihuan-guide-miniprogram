@@ -60,6 +60,10 @@ const LOG_COLL = 'admin_logs'
 const LOG_KEEP = 500      // 日志最多保留条数，超出时按时间淘汰最旧的
 const LOG_LIST_MAX = 200  // 单次最多返回条数
 
+// 删除墓碑：小程序内置 MOCK 里还有一份角色数据，光删云端文档会被本地兜底补回来，
+// 表现为「后台删了、小程序还在」。删除时写一条墓碑，小程序据此外置过滤。
+const TOMB_COLL = 'deleted_chars'
+
 // 允许跨域调用本接口的来源。命中的来源才回 ACAO 头，其余来源浏览器直接读不到响应
 // （HTTP 网关是公开地址，CORS 是浏览器侧的第二道门；真正的门是口令 + token）
 const CORS_ORIGIN_RULES = [
@@ -340,6 +344,51 @@ async function addWithEnsure(coll, data) {
     if (!/not exist|not found|DATABASE_COLLECTION_NOT_EXIST/i.test(String(e && e.message))) throw e
     await db.createCollection(coll).catch(function () {})
     return await db.collection(coll).add({ data: data })
+  }
+}
+
+/* ==================== 删除墓碑 ==================== */
+
+// 兼容不同 SDK 版本的删除返回结构：{ stats: { removed } } / { removed } / { deleted }
+function removedCount(r) {
+  if (!r) return 0
+  if (r.stats && typeof r.stats.removed === 'number') return r.stats.removed
+  if (typeof r.removed === 'number') return r.removed
+  if (typeof r.deleted === 'number') return r.deleted
+  return 0
+}
+
+// 幂等写墓碑；集合不存在时建一次再写。写失败只告警，不阻断删除主流程
+async function setWithEnsure(coll, id, data) {
+  try {
+    await db.collection(coll).doc(id).set({ data: data })
+    return true
+  } catch (e) {
+    try { await db.createCollection(coll) } catch (e2) {}
+    try {
+      await db.collection(coll).doc(id).set({ data: data })
+      return true
+    } catch (e3) {
+      console.warn('[admin-api] 删除墓碑写入失败：', e3.message)
+      return false
+    }
+  }
+}
+
+// 重新创建同 ID 角色时撤销墓碑，否则新角色会被小程序继续过滤
+async function clearTomb(id) {
+  try { await db.collection(TOMB_COLL).doc(id).remove() } catch (e) {}
+}
+
+// 读取全部墓碑；集合不存在（还没删过任何角色）时返回空数组
+async function readDeleted() {
+  try {
+    const r = await db.collection(TOMB_COLL).limit(1000).get()
+    return (r.data || []).map(function (d) {
+      return { id: String(d._id || d.charId || ''), name: String(d.name || '') }
+    }).filter(function (d) { return d.id })
+  } catch (e) {
+    return []
   }
 }
 
@@ -746,8 +795,11 @@ async function handleAction(event) {
     // ---------- 角色列表 ----------
     if (action === 'listChars') {
       const all = await db.collection('characters').limit(200).get()
+      const deleted = await readDeleted()
+      const delIds = new Set(deleted.map(function (d) { return d.id }))
       const kw = String(event.keyword || '').trim().toLowerCase()
       const list = (all.data || [])
+        .filter(function (d) { return !delIds.has(String(d._id)) })
         .map(function (d) {
           return {
             _id: d._id,
@@ -816,10 +868,12 @@ async function handleAction(event) {
           source: 'admin-web'
         }, data)
         await db.collection('characters').add({ data: doc })
+        await clearTomb(id)   // 重建同名 ID 的角色，撤销之前的下架标记
         await writeLog({ action: 'saveChar', ip: ip, ua: ua, target: id, detail: '新建 ' + (data.name || id) })
         return { code: 0, msg: '已新建角色', created: true }
       }
       await db.collection('characters').doc(id).update({ data: data })
+      await clearTomb(id)
       await writeLog({
         action: 'saveChar', ip: ip, ua: ua, target: id,
         detail: '更新字段：' + Object.keys(data).filter(function (k) { return k !== 'updateTime' }).join(',')
@@ -831,15 +885,47 @@ async function handleAction(event) {
     if (action === 'deleteChar') {
       const id = String(event.id || '').trim()
       if (!id) return { code: 400, msg: '缺少角色 ID' }
-      if (String(event.confirmId || '') !== id) {
+      // 用户输入可能带首尾空格，trim 后再比对，避免「明明输对了却删不掉」
+      if (String(event.confirmId || '').trim() !== id) {
         return { code: 400, msg: '二次确认不匹配，已取消删除' }
       }
-      const res = await db.collection('characters').doc(id).remove().catch(function (e) {
-        return { removed: 0, err: e }
+
+      // 先取一次名字：小程序本地 MOCK 按名字兜底，墓碑里要带上
+      const exist = await db.collection('characters').doc(id).get().catch(function () { return null })
+      const name = (exist && exist.data && exist.data.name) || ''
+      const existed = !!(exist && exist.data)
+
+      let res = await db.collection('characters').doc(id).remove().catch(function (e) { return { err: e } })
+      if (res && res.err) {
+        // doc().remove() 偶发因 _id 类型不匹配删不掉，改用 where 再试一次
+        res = await db.collection('characters').where({ _id: id }).remove().catch(function (e) { return { err: e } })
+      }
+      if (res && res.err) {
+        return { code: 500, msg: '删除失败：' + res.err.message }
+      }
+      const removed = removedCount(res)
+
+      // 文档确实还在、却一条都没删掉：不能谎报成功，也不能写墓碑
+      // （否则云端仍有数据，后台列表却看不见，造成数据不一致）
+      if (existed && removed === 0) {
+        return { code: 500, msg: '删除未生效（云端文档仍存在），请重试；如持续失败请检查集合权限' }
+      }
+
+      // 写墓碑：小程序端据此过滤内置 MOCK / 列表缓存，做到「删了就真的不再出现」
+      const tombOk = await setWithEnsure(TOMB_COLL, id, {
+        charId: id, name: name, at: Date.now(), by: 'admin-web'
       })
-      if (res.err) return { code: 500, msg: '删除失败：' + res.err.message }
-      await writeLog({ action: 'deleteChar', ip: ip, ua: ua, target: id, detail: '删除角色条目' })
-      return { code: 0, msg: '已删除', removed: res.removed || 0 }
+      await writeLog({
+        action: 'deleteChar', ip: ip, ua: ua, target: id,
+        detail: '删除角色条目' + (name ? '（' + name + '）' : '') + (tombOk ? '' : '；墓碑写入失败')
+      })
+      return {
+        code: 0,
+        msg: existed ? '已删除' : '该角色已不存在，已同步下架状态',
+        removed: removed,
+        tombstoned: tombOk,
+        name: name
+      }
     }
 
     // ---------- 数据体检：扫描图片字段 ----------
