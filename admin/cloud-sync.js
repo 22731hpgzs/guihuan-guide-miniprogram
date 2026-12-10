@@ -127,13 +127,31 @@
     return 'cb-' + h.toString(36);
   }
 
+  /**
+   * 取回云端「全部」origin_id（分页）。
+   * 早期实现只取最近 100 条；云端日志累积超过 100 条后，更早的键会被判成「没同步过」，
+   * 重复插入撞 ops_audit_origin_uniq → 409。分页后去重才是真幂等。
+   */
+  function allOriginIds() {
+    var seen = {};
+    var PAGE = 1000;
+    function page(off) {
+      return Promise.resolve(
+        S.client.database.from(TABLE).select('origin_id').range(off, off + PAGE - 1)
+      ).then(unwrap).then(function (d) {
+        var arr = Array.isArray(d) ? d : [];
+        arr.forEach(function (r) { if (r && r.origin_id) seen[r.origin_id] = 1; });
+        if (arr.length < PAGE) return seen;
+        return page(off + PAGE);
+      });
+    }
+    return page(0);
+  }
+
   /** 把 CloudBase 侧已有审计日志同步到云数据库（幂等） */
   function sync(rows) {
     if (!init()) return Promise.reject(new Error(S.reason));
-    return list(100).then(function (existing) {
-      var seen = {};
-      existing.forEach(function (r) { if (r.origin_id) seen[r.origin_id] = 1; });
-
+    return allOriginIds().then(function (seen) {
       var batch = (rows || []).slice(0, 100).map(function (x) {
         var oid = hashId([x.action, x.result, x.target, x.detail, x.at].join('|'));
         var row = norm(x);
@@ -144,29 +162,27 @@
         .map(function (it) { return it.row; });
 
       if (!batch.length) return { inserted: 0, total: (rows || []).length };
-      // list(100) 只能看到最近 100 条云端记录，更早的 origin_id 不在 seen 里。
-      // 用 resolution=ignore-duplicates（不带 on_conflict）生成 ON CONFLICT DO NOTHING，
-      // 让数据库自己跳过重复行；origin_id 上是「部分唯一索引」，指定 on_conflict 反而会
-      // 因为推断不到 arbiter index 而报错。
+
+      // 整批插入；万一与其它会话并发撞了唯一键，退化为逐条写并跳过冲突项。
       return Promise.resolve(
-        S.client.database.from(TABLE).upsert(batch, { ignoreDuplicates: true })
+        S.client.database.from(TABLE).insert(batch)
       ).then(unwrap).then(function () {
         return { inserted: batch.length, total: (rows || []).length };
       }).catch(function (e) {
-        // 老版本 SDK 没有 upsert 时降级：逐条写，冲突的那条视作「已在云端」
-        if (/upsert is not a function/i.test(String(e && e.message))) {
-          return batch.reduce(function (chain, row) {
-            return chain.then(function (n) {
-              return Promise.resolve(S.client.database.from(TABLE).insert(row))
-                .then(unwrap)
-                .then(function () { return n + 1 })
-                .catch(function () { return n });  // 唯一键冲突 = 已同步过
-            });
-          }, Promise.resolve(0)).then(function (n) {
-            return { inserted: n, total: (rows || []).length };
-          });
+        var raw = String((e && (e.message || e.code)) || e);
+        if (!/23505|duplicate|409|conflict/i.test(raw)) {
+          throw new Error('同步失败：' + explain(e));
         }
-        throw new Error('同步失败：' + explain(e));
+        return batch.reduce(function (chain, row) {
+          return chain.then(function (n) {
+            return Promise.resolve(S.client.database.from(TABLE).insert(row))
+              .then(unwrap)
+              .then(function () { return n + 1 })
+              .catch(function () { return n });  // 唯一键冲突 = 这条已在云端
+          });
+        }, Promise.resolve(0)).then(function (n) {
+          return { inserted: n, total: (rows || []).length };
+        });
       });
     });
   }
