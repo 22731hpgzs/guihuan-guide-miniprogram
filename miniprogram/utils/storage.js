@@ -222,8 +222,9 @@ function clearOfficialNewsCache() {
 // ================= 4. 隐私协议授权状态 =================
 
 // 状态机：none（首次未选择）→ agreed（同意）/ rejected（拒绝，仍可浏览，仅反馈不可用）
-// 注意：key 与 privacy-popup 组件共用，协议重大变更时升级版本号（如 privacy_agreed_v2）
-var PRIVACY_KEY = 'privacy_agreed_v1'
+// 注意：key 与 privacy-popup 组件共用，协议重大变更时必须升级版本号（改 key 即可让老用户重新授权）。
+// v1 = 2026-08-24 首版；v2 = 2026-12-10 修订（如实说明订阅 OpenID、基础服务清单、用户权利）。
+var PRIVACY_KEY = 'privacy_agreed_v2'
 
 /**
  * 获取隐私协议授权状态
@@ -238,12 +239,12 @@ function getPrivacyStatus() {
 
 /** 记录用户同意（弹窗点同意 / 协议页补点同意） */
 function setPrivacyAgreed() {
-  safeSet(PRIVACY_KEY, { agreedAt: Date.now(), version: 1 })
+  safeSet(PRIVACY_KEY, { agreedAt: Date.now(), version: 2 })
 }
 
 /** 记录用户拒绝（仍可浏览全部攻略，仅反馈提交置灰） */
 function setPrivacyRejected() {
-  safeSet(PRIVACY_KEY, { rejected: true, rejectedAt: Date.now(), version: 1 })
+  safeSet(PRIVACY_KEY, { rejected: true, rejectedAt: Date.now(), version: 2 })
 }
 
 /** 是否允许提交反馈（拒绝隐私政策后反馈功能置灰） */

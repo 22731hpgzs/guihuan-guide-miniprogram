@@ -176,7 +176,16 @@
         tag(stTxt, stCls), fmt(c.createTime), cut(c.adminNote, 30) || '-', ops
       ];
     });
-    return toolbar + table(['标题 / 类型', '内容', '状态', '提交时间', '备注', '操作'], rows);
+    // 小程序端目前没有投稿入口，服务端接口保留供后续版本；这里明确说明，避免运营误判为故障
+    var note = '';
+    if (kind === 'submission') {
+      note = '<div style="margin:0 0 12px;padding:10px 12px;border-radius:8px;' +
+        'border:1px solid rgba(120,120,128,.25);font-size:12px;line-height:1.6;color:var(--caption,#888)">' +
+        '当前小程序端未开放投稿入口，本页通常为空。服务端投稿接口与审核能力已保留；若后续开放投稿，' +
+        '需先同步更新《用户服务协议》《隐私政策》与微信公众平台「用户隐私保护指引」再上线。' +
+        '</div>';
+    }
+    return toolbar + note + table(['标题 / 类型', '内容', '状态', '提交时间', '备注', '操作'], rows);
   }
 
   /* ---------------- 灰度名单 ---------------- */

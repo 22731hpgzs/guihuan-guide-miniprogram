@@ -5,7 +5,7 @@
     <view class="pp-head">
       <view class="pp-head-bar"></view>
       <text class="pp-title">用户协议与隐私保护指引</text>
-      <text class="pp-sub">为更好地保障您的权益，请完整阅读并同意以下协议</text>
+      <text class="pp-sub">协议已于 2026-12-10 更新，请完整阅读并确认后继续使用</text>
     </view>
 
     <!-- 协议内容说明 -->
@@ -27,10 +27,10 @@
             <text class="pp-link">《隐私政策》</text>
             <text class="pp-item-arrow">›</text>
           </view>
-          <text class="pp-item-desc">收藏等数据仅存本机 · 无账号体系</text>
+          <text class="pp-item-desc">收藏等数据仅存本机 · 订阅标识仅用于推送</text>
         </view>
       </view>
-      <text class="pp-tip">温馨提示：本小程序不提供登录功能，收藏与设置仅保存在您的手机本地，清除缓存即删除。</text>
+      <text class="pp-tip">温馨提示：本小程序不提供登录功能，收藏与设置仅保存在您的手机本地，清除缓存即删除；仅当您主动订阅提醒时，我们会保存一个用于推送的 OpenID 标识，详见《隐私政策》。</text>
     </view>
 
     <!-- 按钮（弹出即可直接同意；不默认代替用户同意） -->

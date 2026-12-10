@@ -1,12 +1,12 @@
-<!--pages/agreement/privacy/index.wxml - 隐私政策（无登录版）-->
+<!--pages/agreement/privacy/index.wxml - 隐私政策（无登录版，2026-12-10 修订：如实说明订阅标识与基础服务）-->
 <view class="agr-page safe-top safe-bottom">
 
   <!-- 头部 -->
   <view class="agr-head glass-panel">
     <text class="agr-title">隐私政策</text>
     <text class="agr-en">PRIVACY POLICY</text>
-    <text class="agr-meta">生效日期：2026年8月24日</text>
-    <text class="agr-meta-line">更新日期：2026年8月24日</text>
+    <text class="agr-meta">生效日期：2026年12月10日</text>
+    <text class="agr-meta-line">更新日期：2026年12月10日</text>
   </view>
 
   <!-- 一、总则 -->
@@ -14,7 +14,7 @@
     <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>一、总则</text></view>
     <text class="agr-p"><text class="agr-strong">归环攻略组</text>（以下简称"我们"）是玩家自发组建的<text class="agr-strong">非盈利志愿团队</text>，本小程序是一款免费的游戏攻略查询工具。我们非常重视您的个人信息和隐私保护，本政策依据《中华人民共和国个人信息保护法》等法律法规，遵循<text class="agr-strong">合法、正当、必要、诚信</text>原则制定。</text>
     <text class="agr-p">请您在使用本小程序前，仔细阅读并充分理解本政策。当您阅读并同意本政策后，即表示您已理解并接受我们按照本政策处理相关信息。</text>
-    <text class="agr-p"><text class="agr-strong">特别说明：</text>本小程序<text class="agr-strong">不提供账号注册与登录功能</text>，不调用微信登录接口，<text class="agr-strong">不获取您的微信 OpenID、昵称、头像、手机号</text>等任何账号标识或个人身份信息。除本政策明确说明的情形外，我们不会收集任何关于您的个人信息。</text>
+    <text class="agr-p"><text class="agr-strong">特别说明：</text>本小程序<text class="agr-strong">不提供账号注册与登录功能</text>，不调用微信登录接口（wx.login），<text class="agr-strong">不获取您的微信昵称、头像、手机号</text>等个人身份信息。唯一例外：当您主动使用下文第（四）项"订阅消息"功能时，微信云开发会在服务端向我们提供一个<text class="agr-strong">仅用于定向消息推送的 OpenID 标识</text>，我们仅将其用于向您推送已订阅的一次性消息，不与您提交的反馈内容、匿名统计数据或任何身份信息关联，<text class="agr-strong">不用于身份识别、用户画像或营销</text>。除本政策明确说明的情形外，我们不会收集任何关于您的个人信息。</text>
   </view>
 
   <!-- 二、信息收集与使用 -->
@@ -26,15 +26,16 @@
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">收藏记录：您收藏的角色、攻略等内容，仅保存在本机；</text></view>
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">浏览与筛选偏好：列表页的筛选条件、地图点位收集进度等使用痕迹，仅保存在本机；</text></view>
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">页面设置：剧透保护开关等个性化设置，仅保存在本机；</text></view>
-      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">内容缓存：为加快打开速度而临时缓存的攻略图文数据，仅保存在本机。</text></view>
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">内容缓存：为加快打开速度而临时缓存的攻略图文数据，仅保存在本机；</text></view>
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">协议选择记录：您对本政策与《用户服务协议》的同意或拒绝状态，仅保存在本机。</text></view>
     </text>
     <text class="agr-p">上述数据通过微信小程序本地缓存机制存储在<text class="agr-strong">您的手机本地</text>，我们<text class="agr-strong">不上传、不获取、无法查看</text>这些数据。当您清除小程序缓存或卸载小程序时，上述数据即被删除。</text>
     <text class="agr-p"><text class="agr-strong">（二）仅当您主动提交反馈时上传的内容</text></text>
-    <text class="agr-p">当您在"意见反馈"或地图"报错"入口<text class="agr-strong">主动提交</text>问题反馈（如 Bug 反馈、攻略纠错）时，您填写的<text class="agr-strong">文字描述及您主动选择的图片</text>将上传至我们的微信云开发数据库，用于核实并修正攻略内容。反馈提交完全基于您的自愿，<text class="agr-strong">不提交反馈不会影响您使用小程序的任何浏览功能</text>。</text>
+    <text class="agr-p">当您在"意见反馈"或地图"报错"入口<text class="agr-strong">主动提交</text>问题反馈（如 Bug 反馈、攻略纠错）时，您填写的<text class="agr-strong">文字描述及您主动选择的图片</text>将上传至我们的微信云开发数据库，用于核实并修正攻略内容。反馈提交完全基于您的自愿，<text class="agr-strong">不提交反馈不会影响您使用小程序的任何浏览功能</text>；反馈记录<text class="agr-strong">不包含 OpenID 等账号标识</text>。</text>
     <text class="agr-p"><text class="agr-strong">（三）匿名使用统计</text></text>
     <text class="agr-p">为优化功能体验，我们会统计页面访问、功能使用次数等<text class="agr-strong">匿名事件数据</text>（不含任何可识别您个人身份的信息，也不与账号标识关联），用于了解功能受欢迎程度、改进产品。</text>
     <text class="agr-p"><text class="agr-strong">（四）订阅消息（可选）</text></text>
-    <text class="agr-p">当您<text class="agr-strong">主动点击"订阅提醒"</text>时，微信平台会记录您的订阅授权状态，用于在活动开始前或兑换码上新时向您推送一次性订阅消息。该订阅标识由微信平台生成并管理，仅用于消息推送；您可随时取消订阅，取消后不再推送。</text>
+    <text class="agr-p">当您<text class="agr-strong">主动点击"订阅提醒"</text>并同意接收一次性订阅消息时，微信平台会返回授权结果及一个<text class="agr-strong">用于定向推送的 OpenID 标识</text>。我们会将该标识连同订阅类型、授权结果保存于微信云开发数据库，<text class="agr-strong">仅用于在活动开始前或兑换码上新时向您发送您已订阅的消息</text>。您可随时在微信的订阅消息设置中取消订阅，取消后不再推送；也可通过本政策第八条的方式申请删除我们保存的订阅标识。我们不会利用该标识分析您的行为，也不会向您推送与所订阅事项无关的内容。</text>
     <text class="agr-p"><text class="agr-strong">（五）权限申请情况</text></text>
     <text class="agr-p">本小程序<text class="agr-strong">未申请</text>位置、相机、麦克风、通讯录、相册（保存）等敏感权限，不收集手机号、身份证号等个人身份信息。仅在您于反馈入口主动添加图片时，由微信调起系统图片选择器。</text>
   </view>
@@ -42,16 +43,21 @@
   <!-- 三、存储与保护 -->
   <view class="agr-section glass-panel">
     <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>三、信息的存储与保护</text></view>
-    <text class="agr-p">您主动提交的反馈内容存储于微信云开发数据库，服务器位于<text class="agr-strong">中华人民共和国境内</text>。我们仅在实现功能所必需的期间内保存反馈数据：<text class="agr-strong">自提交之日起保存至对应游戏版本下线为止</text>，到期后予以删除或匿名化处理。</text>
-    <text class="agr-p">我们采用微信云开发平台默认的安全防护机制（传输加密、访问控制等）保护已收集的信息，仅授权的志愿维护人员可在必要范围内访问反馈内容，且被要求承担保密义务。</text>
+    <text class="agr-p">您主动提交的反馈内容，以及您在订阅消息时生成的推送标识，均存储于微信云开发数据库，服务器位于<text class="agr-strong">中华人民共和国境内</text>。反馈内容<text class="agr-strong">自提交之日起保存至对应游戏版本下线为止</text>；订阅标识<text class="agr-strong">保存至您取消订阅、申请删除或该订阅功能下线为止</text>，到期后予以删除或匿名化处理。</text>
+    <text class="agr-p">我们采用微信云开发平台默认的安全防护机制（传输加密、访问控制等）保护已收集的信息。运营维护通过独立的网页管理后台进行，<text class="agr-strong">所有访问均需口令并留存操作审计记录</text>；仅授权的志愿维护人员可在必要范围内访问反馈内容，且被要求承担保密义务。</text>
     <text class="agr-p">请妥善保管您的设备。如您发现信息被泄露，可通过本政策第八条的方式联系我们。</text>
   </view>
 
   <!-- 四、共享 -->
   <view class="agr-section glass-panel">
     <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>四、信息的共享、转让与公开披露</text></view>
-    <text class="agr-p">我们<text class="agr-strong">不会向任何第三方共享、转让、公开披露</text>您的信息，也<text class="agr-strong">不出售</text>任何信息，本小程序内<text class="agr-strong">不接入任何第三方广告或统计插件</text>。</text>
-    <text class="agr-p">唯一例外：上述功能依托微信云开发等腾讯基础服务运行，腾讯作为基础服务提供方依法依规处理必要的技术数据。</text>
+    <text class="agr-p">我们<text class="agr-strong">不会向任何第三方共享、转让、公开披露</text>您的个人信息，也<text class="agr-strong">不出售</text>任何信息，本小程序内<text class="agr-strong">不接入任何第三方广告或统计插件</text>。</text>
+    <text class="agr-p">为实现上述功能，以下<text class="agr-strong">基础服务提供方</text>会在必要范围内处理技术数据：</text>
+    <text class="agr-list">
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text"><text class="agr-strong">微信云开发（腾讯）：</text>用于反馈内容、订阅标识与匿名统计的境内存储，以及一次性订阅消息的发送；</text></view>
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text"><text class="agr-strong">WorkBuddy 云服务（腾讯）：</text>仅用于留存运营后台的操作审计日志，内容为运营人员的操作类型、对象与结果，<text class="agr-strong">不含您的昵称、头像、手机号、设备信息或反馈正文</text>。少数运营配置（灰度名单、管理员名单）会记录 OpenID 标识，仅用于配置核对，不用于识别或分析您的行为。</text></view>
+    </text>
+    <text class="agr-p">上述服务均位于中华人民共和国境内。我们不会将您的信息用于用户画像、个性化营销或自动化决策；除上述情形及法律法规另有规定外，不会向其他第三方提供您的信息。</text>
   </view>
 
   <!-- 五、用户权利 -->
@@ -61,9 +67,10 @@
     <text class="agr-list">
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text"><text class="agr-strong">删除本地数据：</text>在微信"设置-通用-存储空间"或长按小程序图标进入"设置"中清理缓存，即可删除收藏、浏览痕迹、页面设置等全部本地数据；</text></view>
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text"><text class="agr-strong">拒绝与撤回同意：</text>首次使用时您可选择不同意本政策，拒绝后<text class="agr-strong">不影响使用全部浏览、查询功能</text>，仅"意见反馈"的提交功能不可用；您可随时在本政策页面重新点击同意以恢复反馈功能。已提交的反馈可联系我们申请删除；</text></view>
-      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text"><text class="agr-strong">取消订阅：</text>您可随时在订阅消息设置中取消提醒推送。</text></view>
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text"><text class="agr-strong">取消订阅：</text>您可随时在微信的订阅消息设置中取消提醒推送；</text></view>
+      <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text"><text class="agr-strong">申请删除已上传信息：</text>包括您提交的反馈内容与订阅时生成的推送标识，均可通过第八条的方式向我们提出。</text></view>
     </text>
-    <text class="agr-p">由于我们不收集账号标识，无法建立"注销账号"流程；如需删除您提交过的反馈内容，请通过本政策第八条的联系方式向我们提出，我们将在核实后<text class="agr-strong">15个工作日内</text>删除。</text>
+    <text class="agr-p">由于本小程序<text class="agr-strong">不设账号体系、不建立用户档案</text>，无需也无法提供"注销账号"流程；如需删除您提交过的反馈内容或订阅标识，请通过本政策第八条的联系方式提出，我们将在核实后<text class="agr-strong">15个工作日内</text>删除。</text>
   </view>
 
   <!-- 六、未成年人 -->
@@ -76,13 +83,13 @@
   <!-- 七、协议更新 -->
   <view class="agr-section glass-panel">
     <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>七、本政策的更新</text></view>
-    <text class="agr-p">本政策可能适时修订。当政策的条款发生重大变更时，我们会通过在本小程序内弹窗提示等显著方式通知您。若您在本政策更新后继续使用本小程序，即表示您已充分阅读、理解并接受更新后的政策。</text>
+    <text class="agr-p">本政策可能适时修订。当政策的条款发生重大变更时，我们会<text class="agr-strong">提升协议版本号并使小程序内的授权弹窗重新提示</text>，同时通过显著方式通知您。若您在本政策更新后继续使用本小程序，即表示您已充分阅读、理解并接受更新后的政策。</text>
   </view>
 
   <!-- 八、联系方式 -->
   <view class="agr-section glass-panel">
     <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>八、联系我们</text></view>
-    <text class="agr-p">如您对本政策或个人信息保护相关事宜有任何疑问、意见或建议（包括申请删除反馈数据），可通过以下方式与我们联系：</text>
+    <text class="agr-p">如您对本政策或个人信息保护相关事宜有任何疑问、意见或建议（包括申请删除反馈数据或订阅标识），可通过以下方式与我们联系：</text>
     <text class="agr-list">
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">小程序内反馈通道：进入"我的 - 意见反馈"提交您的问题；</text></view>
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">反馈邮箱：3039220593@qq.com。</text></view>
@@ -97,5 +104,5 @@
   </view>
 
   <text class="agr-footer">— 归环攻略组 · 非盈利志愿团队 —</text>
-  <text class="agr-footer">本政策最终解释权归归环攻略组所有</text>
+  <text class="agr-footer">本政策的解释与适用，以中华人民共和国法律法规为准</text>
 </view>

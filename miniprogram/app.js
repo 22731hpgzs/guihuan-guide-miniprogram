@@ -1,6 +1,7 @@
 // app.js - 归环攻略组小程序入口
-// 说明：本小程序无登录体系，不调用 wx.login，不获取 OpenID/昵称/头像
-//（与《隐私政策》承诺保持一致）
+// 说明：本小程序无登录体系，不调用 wx.login / getUserProfile，不获取微信昵称、头像、手机号。
+// 唯一例外：用户主动订阅消息时，微信云开发会在服务端提供用于定向推送的 OpenID 标识，
+// 由 feedback.saveSubscribeAuth 保存，仅用于一次性消息推送（见《隐私政策》第二条第四项）。
 App({
   globalData: {
     appConfig: null,

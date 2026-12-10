@@ -1,12 +1,12 @@
-<!--pages/agreement/terms/index.wxml - 用户服务协议（无登录版）-->
+<!--pages/agreement/terms/index.wxml - 用户服务协议（无登录版，2026-12-10 修订）-->
 <view class="agr-page safe-top safe-bottom">
 
   <!-- 头部 -->
   <view class="agr-head glass-panel">
     <text class="agr-title">用户服务协议</text>
     <text class="agr-en">TERMS OF SERVICE</text>
-    <text class="agr-meta">生效日期：2026年8月24日</text>
-    <text class="agr-meta-line">更新日期：2026年8月24日</text>
+    <text class="agr-meta">生效日期：2026年12月10日</text>
+    <text class="agr-meta-line">更新日期：2026年12月10日</text>
   </view>
 
   <!-- 一、协议的接受 -->
@@ -27,7 +27,7 @@
   <!-- 三、用户提交内容 -->
   <view class="agr-section glass-panel">
     <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>三、用户提交内容</text></view>
-    <text class="agr-p">当您通过"意见反馈"、地图报错等入口提交 Bug 反馈、攻略纠错或其他建议内容时，即表示您<text class="agr-strong">同意将该等内容无偿授权给我们</text>，用于核实、修正、更新攻略内容及改进小程序功能。</text>
+    <text class="agr-p">目前小程序仅开放"意见反馈"与地图"报错"两类提交入口。当您通过上述入口提交 Bug 反馈、攻略纠错或其他建议内容时，即表示您<text class="agr-strong">同意将该等内容无偿授权给我们</text>，用于核实、修正、更新攻略内容及改进小程序功能。内容由运营团队通过独立的管理后台统一维护；如后续开放投稿等新的提交入口，我们将同步更新本协议及《隐私政策》后再上线。</text>
     <text class="agr-list">
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">该授权为非排他性、无偿、不可撤销的授权，我们无需为此向您支付任何报酬；</text></view>
       <view class="agr-li"><view class="agr-dot"></view><text class="agr-li-text">您应确保所提交的内容为本人原创或已获得合法授权，且不侵犯任何第三方的合法权益；</text></view>
@@ -57,7 +57,7 @@
   <!-- 六、协议的变更与终止 -->
   <view class="agr-section glass-panel">
     <view class="agr-sec-title"><view class="agr-sec-bar"></view><text>六、协议的变更与终止</text></view>
-    <text class="agr-p">我们可能适时修订本协议。当协议条款发生重大变更时，我们会通过小程序内弹窗提示等显著方式通知您。若您在协议更新后继续使用本小程序，即表示接受更新后的协议。</text>
+    <text class="agr-p">我们可能适时修订本协议。当协议条款发生重大变更时，我们会<text class="agr-strong">提升协议版本号并使小程序内的授权弹窗重新提示</text>，同时通过显著方式通知您。若您在协议更新后继续使用本小程序，即表示接受更新后的协议。</text>
     <text class="agr-p">您可随时停止使用并删除本小程序以终止本协议；由于本小程序不设账号体系，删除小程序后本地数据将同步清除。</text>
   </view>
 
@@ -79,5 +79,5 @@
   </view>
 
   <text class="agr-footer">— 归环攻略组 · 非盈利志愿团队 —</text>
-  <text class="agr-footer">本协议最终解释权归归环攻略组所有</text>
+  <text class="agr-footer">本协议的解释与适用，以中华人民共和国法律法规为准</text>
 </view>
