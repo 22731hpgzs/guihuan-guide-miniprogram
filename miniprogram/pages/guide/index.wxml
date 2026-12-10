@@ -8,7 +8,7 @@
     <view class="map-banner-content">
       <view class="map-banner-left">
         <text class="map-banner-title">互动地图</text>
-        <text class="map-banner-desc">全点位收集 · 分层筛选 · 实时打卡</text>
+        <text class="map-banner-desc">基础体验 · 示意点位 · 分层筛选</text>
       </view>
       <view class="map-banner-btn">进入 ›</view>
     </view>

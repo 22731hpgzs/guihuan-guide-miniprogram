@@ -5,6 +5,11 @@
     <view slot="right" class="nav-version" wx:if="{{currentRegion.version}}">{{currentRegion.version}}</view>
   </nav-bar>
 
+  <!-- 基础版标识：未接入官方地图素材时明确提示，避免示意数据被误认为正式攻略 -->
+  <view class="demo-badge" wx:if="{{isDemo}}">
+    <text class="demo-dot"></text>基础版 · 示意数据
+  </view>
+
   <!-- Canvas画布 type="2d" -->
   <canvas
     type="2d"

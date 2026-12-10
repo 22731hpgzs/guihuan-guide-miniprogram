@@ -163,8 +163,9 @@ Page({
     this.setData({ shareVisible: false })
   },
 
+  // 关联互动地图（基础版：示意数据）
   goMap() {
-    wx.showToast({ title: '互动地图维护中，暂未开放', icon: 'none' })
+    wx.navigateTo({ url: '/packageA/pages/map/index' })
   },
 
   goBack() {

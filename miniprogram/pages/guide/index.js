@@ -162,8 +162,9 @@ Page({
 
   goCategory(e) {
     const cat = e.currentTarget.dataset.cat
+    // 地图探索是独立页面，不走分类筛选
     if (cat === 'map') {
-      wx.showToast({ title: '互动地图维护中，暂未开放', icon: 'none' })
+      wx.navigateTo({ url: '/packageA/pages/map/index' })
       return
     }
     // 三、战斗养成工具：暂时封禁，待数据填充后开放
@@ -181,8 +182,9 @@ Page({
     this.loadArticles()
   },
 
+  // 互动地图（基础版：示意数据）
   goMap() {
-    wx.showToast({ title: '互动地图维护中，暂未开放', icon: 'none' })
+    wx.navigateTo({ url: '/packageA/pages/map/index' })
   },
 
   goArticle(e) {

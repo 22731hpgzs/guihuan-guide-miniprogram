@@ -94,6 +94,21 @@
   padding: 4rpx 16rpx; border-radius: 999rpx;
 }
 
+/* ===== 示意数据标识（基础版；接入云端正式数据后 isDemo=false 自动隐藏） ===== */
+.demo-badge {
+  position: absolute; left: 24rpx; bottom: 40rpx; z-index: 10;
+  display: flex; align-items: center; gap: 10rpx;
+  font-size: 20rpx; color: #E6D088;
+  background: rgba(10,12,20,0.72);
+  border: 1rpx solid rgba(230,208,136,0.45);
+  padding: 8rpx 18rpx; border-radius: 999rpx;
+}
+.demo-dot {
+  width: 12rpx; height: 12rpx; border-radius: 50%;
+  background: #E6D088;
+  box-shadow: 0 0 10rpx rgba(230,208,136,0.8);
+}
+
 /* ===== 图层面板（浅色归环面板） ===== */
 .layer-panel-mask {
   position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 20;

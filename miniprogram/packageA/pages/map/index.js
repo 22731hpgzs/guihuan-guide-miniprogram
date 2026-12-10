@@ -1,7 +1,7 @@
 // pages/map/index.js - Canvas互动地图核心页面
 const util = require('../../../utils/util.js')
 const CONFIG = require('../../../utils/config.js')
-const MOCK = require('../../../utils/mock.js')
+const MAP_DATA = require('../../../utils/map-data.js')
 const app = getApp()
 
 const TILE_SIZE = CONFIG.TILE.SIZE
@@ -26,7 +26,8 @@ Page({
     reportText: '',
     reportingMarker: null,
     mapLoading: true,
-    isLowDevice: false
+    isLowDevice: false,
+    isDemo: false
   },
 
   // 非响应式数据（不放在data里避免频繁setData）
@@ -43,6 +44,8 @@ Page({
   _lastPinchZoom: 2,
   _lastMoveTime: 0,
   _tileImages: {},
+  _mapImage: null,
+  _imageSrc: '',
   _renderRAF: null,
   _needsRender: false,
   _collectedIds: [],
@@ -106,56 +109,82 @@ Page({
     }
   },
 
-  // 加载地图数据
+  // 加载地图数据：云函数优先，任一缺失/失败则整体降级到本地示意数据
+  // 数据源与坐标归一化统一收敛到 utils/map-data.js，页面只负责渲染
   loadMapData(regionId) {
-    Promise.all([
-      util.callCloud('login', { action: 'getMapRegions', version: this.data.currentVersion }).catch(() => null),
-      util.callCloud('login', { action: 'getMapLayers' }).catch(() => null),
-      util.callCloud('collect-map', { action: 'getMarkers', regionId: regionId, version: this.data.currentVersion }).catch(() => null)
-    ]).then(([regionRes, layerRes, markerRes]) => {
-      let regions = MOCK.regions
-      let layers = MOCK.layers
-      let markers = MOCK.markers
-      let collectedIds = []
+    const version = this.data.currentVersion
+    MAP_DATA.fetchMapData({
+      callCloud: util.callCloud,
+      regionId: regionId,
+      version: version
+    }).then((data) => {
+      const visibleLayers = {}
+      data.layers.forEach(l => { visibleLayers[l._id] = l.defaultVisible !== false })
 
-      if (regionRes && regionRes.code === 0 && regionRes.data) regions = regionRes.data
-      if (layerRes && layerRes.code === 0 && layerRes.data) layers = layerRes.data
-      if (markerRes && markerRes.code === 0 && markerRes.data) {
-        markers = markerRes.data.markers || []
-        collectedIds = markerRes.data.collectedIds || []
-      }
-      // 云未返回收集数据（未登录/未部署）时，读取本机记录兜底
+      // 收集进度仅存本机（不上传用户标识）；云未返回时读本机记录兜底
+      let collectedIds = data.collectedIds || []
       if (!collectedIds.length) {
         try {
-          const localIds = wx.getStorageSync('map_local_collected_' + this.data.currentVersion)
+          const localIds = wx.getStorageSync('map_local_collected_' + version)
           if (Array.isArray(localIds)) collectedIds = localIds
         } catch (e) {}
       }
 
-      const visibleLayers = {}
-      layers.forEach(l => { visibleLayers[l._id] = l.defaultVisible !== false })
-
-      // 关联图层名称
-      markers = markers.map(m => {
-        const layer = layers.find(l => l._id === m.layerId)
+      const markers = data.markers.map(m => {
+        const layer = data.layers.find(l => l._id === m.layerId)
         return {
           ...m,
           layerName: layer ? layer.name : '',
-          collected: collectedIds.includes(m._id)
+          layerColor: layer ? layer.color : '',
+          collected: collectedIds.indexOf(m._id) >= 0
         }
       })
 
+      const region = data.regions[0] || { name: '互动地图' }
       this._collectedIds = collectedIds
       this.setData({
-        currentRegion: regions[0] || { name: '初始之地' },
-        layers: layers,
+        currentRegion: region,
+        layers: data.layers,
         markers: markers,
         visibleLayers: visibleLayers,
-        collectedCount: collectedIds.length,
+        collectedCount: markers.filter(m => m.collected).length,
+        isDemo: data.isDemo,
         mapLoading: false
       })
+      this.loadRegionImage(region)
       this.scheduleRender()
     })
+  },
+
+  // 底图加载（可插拔）：region.image 为空时走示意网格
+  // 支持本地路径 /images/... 与 cloud:// fileID（后者先换临时链接，Canvas 不能直接吃 fileID）
+  loadRegionImage(region) {
+    const src = region && region.image
+    if (!src) {
+      this._mapImage = null
+      this._imageSrc = ''
+      this.scheduleRender()
+      return
+    }
+    if (this._imageSrc === src && this._mapImage) return
+    this._imageSrc = src
+
+    const finish = (url) => {
+      if (!this._canvas || !this._canvas.createImage) return
+      const img = this._canvas.createImage()
+      img.onload = () => { this._mapImage = img; this.scheduleRender() }
+      img.onerror = () => { this._mapImage = null; this.scheduleRender() }
+      img.src = url
+    }
+    if (src.indexOf('cloud://') === 0 && wx.cloud && wx.cloud.getTempFileURL) {
+      wx.cloud.getTempFileURL({ fileList: [src] }).then(res => {
+        const f = res.fileList && res.fileList[0]
+        if (f && f.tempFileURL) finish(f.tempFileURL)
+        else { this._mapImage = null; this.scheduleRender() }
+      }).catch(() => { this._mapImage = null; this.scheduleRender() })
+    } else {
+      finish(src)
+    }
   },
 
   // 初始化Canvas 2d上下文
@@ -171,6 +200,8 @@ Page({
       this._canvas.width = this.data.canvasWidth * this._dpr
       this._canvas.height = this.data.canvasHeight * this._dpr
       this._ctx.scale(this._dpr, this._dpr)
+      // onLoad 取数可能早于 Canvas 就绪，这里补一次底图加载
+      this.loadRegionImage(this.data.currentRegion)
       this.resetView()
       this.startRenderLoop()
     })
@@ -224,19 +255,35 @@ Page({
     this.renderMarkers(ctx, w, h)
   },
 
-  // 渲染瓦片（mock模式下绘制网格背景）
+  // 渲染底图：region.image 有图就画真实底图，无图画增强示意网格（带明确水印）
   renderTiles(ctx, w, h) {
-    const z = Math.round(this.data.zoom)
-    const scale = Math.pow(2, this.data.zoom - z)
-    const worldSize = this.getWorldSize(z)
+    const zoom = this.data.zoom
+    // 世界尺寸与 renderMarkers 的 (x/512)*TILE_SIZE*2^zoom 严格对齐
+    const worldSize = TILE_SIZE * Math.pow(2, zoom)
+    const ox = this._offsetX
+    const oy = this._offsetY
 
-    // 绘制网格背景（模拟瓦片）
+    if (this._mapImage) {
+      const img = this._mapImage
+      const ratio = (img.width && img.height) ? img.height / img.width : 1
+      const drawW = worldSize
+      const drawH = worldSize * ratio
+      ctx.drawImage(img, ox, oy, drawW, drawH)
+      ctx.strokeStyle = 'rgba(90,230,255,0.35)'
+      ctx.lineWidth = 2
+      ctx.strokeRect(ox, oy, drawW, drawH)
+      return
+    }
+
+    // —— 示意网格（无官方底图素材时的占位，绝不冒充正式地图）——
+    const z = Math.round(zoom)
+    const scale = Math.pow(2, zoom - z)
+    const gridSize = TILE_SIZE * scale
+    const startX = ox % gridSize
+    const startY = oy % gridSize
+
     ctx.strokeStyle = 'rgba(90,230,255,0.08)'
     ctx.lineWidth = 1
-    const gridSize = TILE_SIZE * scale
-    const startX = this._offsetX % gridSize
-    const startY = this._offsetY % gridSize
-
     for (let x = startX; x < w; x += gridSize) {
       ctx.beginPath()
       ctx.moveTo(x, 0)
@@ -250,17 +297,35 @@ Page({
       ctx.stroke()
     }
 
-    // 绘制世界边界
+    // 世界边界 + 中心十字（缩放/拖动时的视觉参照）
     ctx.strokeStyle = 'rgba(90,230,255,0.35)'
     ctx.lineWidth = 2
-    ctx.strokeRect(this._offsetX, this._offsetY, worldSize, worldSize)
+    ctx.strokeRect(ox, oy, worldSize, worldSize)
+    ctx.strokeStyle = 'rgba(230,208,136,0.25)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(ox + worldSize / 2, oy)
+    ctx.lineTo(ox + worldSize / 2, oy + worldSize)
+    ctx.moveTo(ox, oy + worldSize / 2)
+    ctx.lineTo(ox + worldSize, oy + worldSize / 2)
+    ctx.stroke()
 
-    // 绘制区域名称
+    // 区域名跟随世界坐标
     ctx.fillStyle = 'rgba(90,230,255,0.5)'
-    ctx.font = 'bold 48px sans-serif'
+    ctx.font = 'bold 42px sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillText(this.data.currentRegion.name || '地图区域',
-      this._offsetX + worldSize / 2, this._offsetY + worldSize / 2)
+    ctx.fillText(this.data.currentRegion.name || '互动地图',
+      ox + worldSize / 2, oy + worldSize / 2 + 16)
+
+    // 屏幕固定水印：任何缩放/拖动位置都能看出这是示意内容
+    ctx.fillStyle = 'rgba(230,208,136,0.55)'
+    ctx.font = '13px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('示意底图 · 待接入官方地图素材', w / 2, h - 40)
+    ctx.fillStyle = 'rgba(170,184,222,0.45)'
+    ctx.font = '11px sans-serif'
+    ctx.fillText('0 – 512 归一化坐标 · 双指缩放 / 单指拖动', w / 2, h - 20)
+    ctx.textAlign = 'left'
   },
 
   // 获取可见点位
@@ -353,7 +418,7 @@ Page({
       ctx.fillStyle = '#6951FF'
       ctx.strokeStyle = 'rgba(105,81,255,0.7)'
     } else {
-      ctx.fillStyle = 'rgba(90,230,255,0.9)'
+      ctx.fillStyle = m.layerColor || 'rgba(90,230,255,0.9)'
       ctx.strokeStyle = 'rgba(105,81,255,0.6)'
     }
     ctx.lineWidth = 2
@@ -421,6 +486,12 @@ Page({
       const ratio = dist / this._lastPinchDist
       let newZoom = this._lastPinchZoom * ratio
       newZoom = Math.max(CONFIG.TILE.MIN_ZOOM, Math.min(CONFIG.TILE.MAX_ZOOM, newZoom))
+      // 以双指中心为锚点补偿偏移：缩放时手指下的地图位置保持不动
+      const cx = (e.touches[0].x + e.touches[1].x) / 2
+      const cy = (e.touches[0].y + e.touches[1].y) / 2
+      const k = Math.pow(2, newZoom - this.data.zoom)
+      this._offsetX = cx - (cx - this._offsetX) * k
+      this._offsetY = cy - (cy - this._offsetY) * k
       // zoom 未绑定到 WXML，直接写 data 避免 setData 开销
       this.data.zoom = newZoom
       this._moved = true
@@ -490,13 +561,19 @@ Page({
   },
 
   // 缩放
-  zoomIn() {
-    let z = Math.min(CONFIG.TILE.MAX_ZOOM, this.data.zoom + 0.5)
-    this.data.zoom = z
-    this.scheduleRender()
-  },
-  zoomOut() {
-    let z = Math.max(CONFIG.TILE.MIN_ZOOM, this.data.zoom - 0.5)
+  zoomIn() { this.zoomBy(0.5) },
+  zoomOut() { this.zoomBy(-0.5) },
+
+  // 以屏幕中心为锚点缩放，避免点位随缩放漂出视野
+  zoomBy(delta) {
+    const oldZoom = this.data.zoom
+    const z = Math.max(CONFIG.TILE.MIN_ZOOM, Math.min(CONFIG.TILE.MAX_ZOOM, oldZoom + delta))
+    if (z === oldZoom) return
+    const k = Math.pow(2, z - oldZoom)
+    const cx = this.data.canvasWidth / 2
+    const cy = this.data.canvasHeight / 2
+    this._offsetX = cx - (cx - this._offsetX) * k
+    this._offsetY = cy - (cy - this._offsetY) * k
     this.data.zoom = z
     this.scheduleRender()
   },
@@ -515,13 +592,19 @@ Page({
   toggleCollect() {
     const marker = this.data.selectedMarker
     if (!marker) return
-    marker.collected = !marker.collected
-    const count = this.data.collectedCount + (marker.collected ? 1 : -1)
-    this.setData({ selectedMarker: marker, collectedCount: count })
+    const next = !marker.collected
+    // 同步更新 markers 数组：render() 从 data.markers 取数，只改 selectedMarker 画布不会变色
+    const markers = this.data.markers.map(m =>
+      m._id === marker._id ? { ...m, collected: next } : m)
+    this.setData({
+      markers: markers,
+      selectedMarker: { ...marker, collected: next },
+      collectedCount: markers.filter(m => m.collected).length
+    })
     this.scheduleRender()
     this.saveLocalCollected()
     util.track('map_collect', { markerId: marker._id })
-    wx.showToast({ title: marker.collected ? '已收集' : '已取消', icon: 'none' })
+    wx.showToast({ title: next ? '已收集' : '已取消', icon: 'none' })
   },
 
   // 本地收集记录持久化（云不可用时收集进度不丢失）
