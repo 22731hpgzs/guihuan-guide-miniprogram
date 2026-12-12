@@ -36,12 +36,27 @@
   overflow: hidden;
 }
 
+/* 画布裁剪容器：canvas 自身保持 100vh 的坐标系与缓冲区，
+   这里只裁出「面板上方」的可视区，展开半屏面板时地图仍然可见。 */
+.canvas-clip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.canvas-clip.clip-half { height: 48vh; }
+.canvas-clip.clip-tall { height: 17vh; }
+
 .map-canvas {
   position: absolute;
   left: 0;
   top: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
   z-index: 0;
 }
 

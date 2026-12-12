@@ -1,17 +1,21 @@
 <view class="app" style="background:{{mapBg}};">
-  <!-- Full-bleed Canvas 2D interactive map -->
-  <canvas
-    type="2d"
-    id="mapCanvas"
-    class="map-canvas"
-    disable-scroll="true"
-    hidden="{{sheet !== 'none'}}"
-    style="{{sheet !== 'none' ? 'display:none' : ''}}"
-    bindtouchstart="onCanvasTouchStart"
-    bindtouchmove="onCanvasTouchMove"
-    bindtouchend="onCanvasTouchEnd"
-    bindtouchcancel="onCanvasTouchEnd"
-  />
+  <!-- 地图画布：坐标系/缓冲区始终是整屏，只由父容器裁出「面板上方」的可视区。
+       半屏面板（点位详情 / 重合点位）保留上半屏地图，避免点开详情后地图整片消失；
+       仅资源列表 / 分类清单这类大面板才彻底 hidden（原生组件置顶兜底）。 -->
+  <view class="canvas-clip {{sheet === 'point' || sheet === 'stack' ? 'clip-half' : ''}} {{sheetTall && sheet === 'point' ? 'clip-tall' : ''}}">
+    <canvas
+      type="2d"
+      id="mapCanvas"
+      class="map-canvas"
+      disable-scroll="true"
+      hidden="{{sheet === 'layers' || sheet === 'list'}}"
+      style="{{sheet === 'layers' || sheet === 'list' ? 'display:none' : ''}}"
+      bindtouchstart="onCanvasTouchStart"
+      bindtouchmove="onCanvasTouchMove"
+      bindtouchend="onCanvasTouchEnd"
+      bindtouchcancel="onCanvasTouchEnd"
+    />
+  </view>
 
   <!-- Top bar aligned with WeChat capsule safe area -->
   <view

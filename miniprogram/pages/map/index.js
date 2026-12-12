@@ -353,8 +353,10 @@ Page({
     const meta = st.mapsByKey.get(key) || st.core.maps[0];
     if (st.mapKey === meta.key) return;
     st.mapKey = meta.key;
-    // Start streaming high-resolution detail tiles for the active map in the background.
-    assets.ensureSubpackage(`pkg-${meta.key}`).then(() => this._requestRender()).catch(() => {});
+    // Network asset modes never read tiles from subpackages, so don't download them.
+    if (!assets.isNetworkMode()) {
+      assets.ensureSubpackage(`pkg-${meta.key}`).then(() => this._requestRender()).catch(() => {});
+    }
     this.engine.setMap(meta, this._viewPadding('none', false));
     if (!fit) this.engine.stopMotion();
     const mapTabs = st.core.maps.map((item) => ({
@@ -417,7 +419,10 @@ Page({
     if (this._dirty || moving || pulsing) {
       this._dirty = false;
       this.engine.draw(this._ctx, now, this._state, this._cache);
-      this._drawOverlayControls(this._ctx);
+      // 收起态控件画进 Canvas（规避原生组件置顶）；展开态改用 WXML 的
+      // top-bar / zoom-dock，且必须清空热区，避免与面板点击互相误触发。
+      if (this.data.sheet === 'none') this._drawOverlayControls(this._ctx);
+      else this._controlHitAreas = [];
     }
     if (moving) this._updateCenterLabel(false);
     else this._updateCenterLabel(true);
@@ -702,7 +707,7 @@ Page({
 
     if (g.mode === 'pan' && !g.moved) {
       const now = Date.now();
-      const ctrl = this._hitControl(g.startX, g.startY);
+      const ctrl = this.data.sheet === 'none' ? this._hitControl(g.startX, g.startY) : null;
       if (ctrl) {
         this._lastTap = null;
         this._runControl(ctrl);
