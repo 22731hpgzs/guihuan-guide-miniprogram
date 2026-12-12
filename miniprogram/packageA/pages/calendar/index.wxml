@@ -2,7 +2,7 @@
 <view class="page">
   <!-- 液态玻璃自定义导航栏 -->
   <nav-bar title="活动日历">
-    <view slot="right" class="sub-btn" hover-class="hl-tap" bindtap="subscribeActivity">活动提醒</view>
+    <view slot="right" wx:if="{{subscribeReady}}" class="sub-btn" hover-class="hl-tap" bindtap="subscribeActivity">活动提醒</view>
   </nav-bar>
 
   <!-- 任务28：全局状态（加载动画 / 空状态 / 网络异常重试） -->

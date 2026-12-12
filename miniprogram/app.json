@@ -6,7 +6,8 @@
     "pages/wiki/index",
     "pages/mine/index",
     "pages/agreement/privacy/index",
-    "pages/agreement/terms/index"
+    "pages/agreement/terms/index",
+    "pages/map/index"
   ],
   "subPackages": [
     {
@@ -14,7 +15,6 @@
       "pages": [
         "pages/role-detail/index",
         "pages/article/index",
-        "pages/map/index",
         "pages/pv/index",
         "pages/feedback/index",
         "pages/combat/index",
@@ -22,8 +22,34 @@
         "pages/calendar/index",
         "pages/favorites/index"
       ]
+    },
+    {
+      "root": "pkg-data",
+      "name": "pkg-data",
+      "pages": ["pages/stub/index"]
+    },
+    {
+      "root": "pkg-laurelia",
+      "name": "pkg-laurelia",
+      "pages": ["pages/stub/index"]
+    },
+    {
+      "root": "pkg-crossphere",
+      "name": "pkg-crossphere",
+      "pages": ["pages/stub/index"]
+    },
+    {
+      "root": "pkg-heads",
+      "name": "pkg-heads",
+      "pages": ["pages/stub/index"]
     }
   ],
+  "preloadRule": {
+    "pages/map/index": {
+      "network": "all",
+      "packages": ["pkg-data", "pkg-laurelia"]
+    }
+  },
   "window": {
     "navigationBarBackgroundColor": "#F4F6FA",
     "navigationBarTextStyle": "black",

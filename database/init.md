@@ -12,6 +12,7 @@
 | 集合名 | 说明 | 主要操作 |
 |--------|------|----------|
 | config | 全局配置（版本、灰度、CDN、预警阈值、关键词词库） | 读 |
+| map_config | 互动地图开关（独立隔离集合，仅云函数读写，2026-12-11 新增） | 读写 |
 | users | 用户信息 | 读写 |
 | banners | 首页轮播Banner | 读 |
 | articles | 攻略文章 | 读 |
@@ -331,8 +332,9 @@
 | _id | string | 自动生成 |
 | name | string | 图层名称（宝箱/任务/材料等） |
 | layerId | string | 图层标识，**唯一索引** |
-| icon | string | 图层图标CDN |
-| color | string | 点位颜色（hex） |
+| icon | string | 字符图标（`✦ ▣ ⚔ ◉` 等），**仅作为图片加载失败时的兜底** |
+| iconImage | string | 真实图片图标：`cloud://` fileID / `https://` / 包内 `/images/map/xxx.png`；留空由小程序按 layerId 自动用内置图标（2026-12-11 新增） |
+| color | string | 点位颜色（hex），用于图片状态环 |
 | defaultVisible | boolean | 默认是否展示 |
 | sort | int | 排序 |
 
@@ -355,6 +357,7 @@
 | lat | float | 纬度（WGS84，EPSG:4326） |
 | title | string | 点位名称 |
 | desc | string | 富文本描述 |
+| iconImage | string | 单个点位覆盖所属类型的图标；留空则用 `map_layers.iconImage`（2026-12-11 新增） |
 | relatedArticleId | string | 关联攻略ID |
 | version | string | 归属游戏版本 |
 | isSpoiler | boolean | 是否剧透点位 |
@@ -824,7 +827,7 @@ notifiedBeforeStart=true（无论成败，绝不重复推送）。结果写入 a
 
 注意：修改触发器后需在开发者工具中重新上传该云函数并勾选「上传触发器」。
 
-### 7.5 订阅消息模板配置（上线前必做）
+### 7.5 订阅消息模板配置（2026-12-11 已完成）
 
 1. mp.weixin.qq.com → 功能 → 订阅消息 → 申请两个模板（兑换码上新 / 活动开始提醒）
 2. 前端：miniprogram/utils/config.js → SUBSCRIBE_TEMPLATES.redeem / .activity 填入模板 ID
@@ -832,7 +835,27 @@ notifiedBeforeStart=true（无论成败，绝不重复推送）。结果写入 a
 4. 模板字段约定（不匹配时单条发送失败，自动降级记录日志）：
    - redeem：thing1（标题）/ thing2（奖励内容）/ time3（时间）
    - activity：thing1（活动名）/ time2（开始时间）/ thing3（提示语）
-5. 未配置模板时：推送自动跳过并写日志，主流程（新增/巡检）不受影响
+5. 未配置模板时：推送自动跳过并写日志，主流程（新增/巡检）不受影响；
+   前端「上新提醒 / 活动提醒」入口也会**按对应模板 ID 自动隐藏**，不向玩家或审核员暴露
+   `utils/config.js`、`SUBSCRIBE_TEMPLATES` 等开发内部提示，也不留下点了没功能的按钮。
+   模板 ID 填入后重新编译，入口自动出现，无需改页面代码。
+6. 当前配置（2026-12-11，前端与云端 `config.subscribeTemplates` 两处**必须一致**；模板对应关系已由用户确认）：
+   - redeem（**兑换码上新提醒**）：`ICeWQBVdro7SPaNAojhCGlolRNslu_z-YoGdEOfN_Ic`
+   - activity（**活动开始提醒**，开始前 1 小时巡检推送）：`NTWcrxkEctdbmKmwUO1KE1Lwr8--bUEUQPHyFHKu8cc`
+   - 两个 ID 不能填反：兑换码页用 redeem 发起授权、日历页用 activity；服务端按同名键取值发送。
+   - 云端值写在 `config` 集合 `_id: "global"` 文档，用点号路径 `$set` 写入，不影响同文档其他字段。
+   - 云函数运行时读数据库，改模板 ID **无需重新部署云函数**；改前端 `config.js` 需重新编译小程序。
+7. 后台「运营管理 → 兑换码 → 添加并推送提醒」的结果提示按状态如实区分（2026-12-11 修正）：
+   - `total=0`：「当前没有订阅「上新提醒」的用户，本次未发送推送」——**属正常现象**，不是链路故障；
+   - `reason` 含「未配置」：「订阅推送已跳过：未配置订阅消息模板」；
+   - `fail>0`：「订阅推送发送失败 N 条」，并注明授权已过期/额度用完的人数；
+   - `success>0`：「订阅推送成功 N 条」，附带失败数与订阅总人数。
+   旧版把以上所有非成功情况一律写成「订阅推送已按配置降级」，会让运营误以为推送链路坏了，已移除。
+   该改动在 `admin/ops-panel.js`（纯前端），**需重新发布线上后台静态文件才生效**。
+   - 在 mp 后台核对模板字段与第 4 条一致（字段名/顺序不符会发送失败，仅记 `subscribe_push_log`）。
+7. 发送侧统一用 `miniprogramState: 'formal'`：订阅消息只对**正式版**生效。
+   体验版 / 开发版可正常拉起授权 UI，但真正收到推送需在正式版发布后、由用户在正式版内重新订阅。
+   订阅消息为「一次性」授权，每授权一次仅可推送一条。
 
 ### 7.6 活动数据缓存策略（前端）
 

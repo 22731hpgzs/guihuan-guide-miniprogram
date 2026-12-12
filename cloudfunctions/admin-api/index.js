@@ -23,6 +23,7 @@
  *   whoami / listAdmins / addAdmin / updateAdmin / removeAdmin
  *   listWxAdmins / addWxAdmin / removeWxAdmin
  *   opsOverview / opsRedeem* / opsActivity* / opsFeedback* / opsSubmission* / opsGray* / opsSync*
+ *   opsMapData / opsMapBootstrap / opsMapRegion* / opsMapLayer* / opsMapMarker*
  */
 const cloud = require('wx-server-sdk')
 const crypto = require('crypto')

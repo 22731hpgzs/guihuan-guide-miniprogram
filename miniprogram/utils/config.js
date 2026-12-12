@@ -37,9 +37,10 @@ var CONFIG = {
   // 两者需保持一致：前端 tmplIds 发起授权，服务端 openapi 发送。
   // ============================================================
   SUBSCRIBE_TEMPLATES: {
-    // 兑换码上新提醒（建议类目：活动/内容更新，字段 thing/thing/time）
-    redeem: '',
-    // 活动开始前提醒（建议字段 thing/time/thing）
+    // 兑换码上新提醒（字段 thing1 标题 / thing2 奖励 / time3 时间）
+    // 2026-12-11 已在 mp 后台选用模板，并与云数据库 config.subscribeTemplates.redeem 保持一致
+    redeem: 'ICeWQBVdro7SPaNAojhCGlolRNslu_z-YoGdEOfN_Ic',
+    // 活动开始提醒（开始前 1 小时巡检推送；字段 thing1 活动名 / time2 开始时间 / thing3 提示语）
     activity: 'NTWcrxkEctdbmKmwUO1KE1Lwr8--bUEUQPHyFHKu8cc'
   },
 

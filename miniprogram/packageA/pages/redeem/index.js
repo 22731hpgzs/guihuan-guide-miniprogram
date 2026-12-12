@@ -12,6 +12,9 @@ Page({
     // 兑换码列表（按创建时间倒序，云端已排序）
     list: [],
     // 管理功能已迁移到网页运营后台，本页只保留面向玩家的只读列表
+    // 订阅模板未配置时隐藏「上新提醒」入口：避免把开发占位提示暴露给玩家/审核员，
+    // 也避免留下一个点了没有实际功能的按钮。填入模板 ID 后入口自动出现。
+    subscribeReady: !!((CONFIG.SUBSCRIBE_TEMPLATES || {}).redeem)
   },
 
   onLoad() {
@@ -74,12 +77,9 @@ Page({
   subscribeNew() {
     const tmplId = (CONFIG.SUBSCRIBE_TEMPLATES || {}).redeem
     if (!tmplId) {
-      wx.showModal({
-        title: '暂未开启',
-        content: '订阅模板未配置：需在小程序后台申请订阅消息模板，并填入 utils/config.js 的 SUBSCRIBE_TEMPLATES.redeem',
-        showCancel: false,
-        confirmColor: '#6951FF'
-      })
+      // 正常路径下入口已隐藏；这里只作防御性兜底，且只给玩家看得到的人话，
+      // 不再暴露 utils/config.js / SUBSCRIBE_TEMPLATES 等开发内部信息
+      wx.showToast({ title: '上新提醒暂未开放', icon: 'none' })
       return
     }
     util.track('redeem_subscribe', {})

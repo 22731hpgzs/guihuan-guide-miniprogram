@@ -1,0 +1,584 @@
+<view class="app" style="background:{{mapBg}};">
+  <!-- Full-bleed Canvas 2D interactive map -->
+  <canvas
+    type="2d"
+    id="mapCanvas"
+    class="map-canvas"
+    disable-scroll="true"
+    hidden="{{sheet !== 'none'}}"
+    style="{{sheet !== 'none' ? 'display:none' : ''}}"
+    bindtouchstart="onCanvasTouchStart"
+    bindtouchmove="onCanvasTouchMove"
+    bindtouchend="onCanvasTouchEnd"
+    bindtouchcancel="onCanvasTouchEnd"
+  />
+
+  <!-- Top bar aligned with WeChat capsule safe area -->
+  <view
+    wx:if="{{!loading && !loadError && sheet !== 'none'}}"
+    class="top-bar"
+    style="top:{{menuTop}}px;height:{{menuHeight}}px;right:{{menuRightGap}}px;"
+  >
+    <view class="map-switcher glass" style="height:{{menuHeight}}px;">
+      <view
+        wx:for="{{mapTabs}}"
+        wx:key="key"
+        class="map-tab {{item.active ? 'is-active' : ''}}"
+        style="height:{{menuHeight - 4}}px;"
+        data-map="{{item.key}}"
+        bindtap="onSwitchMap"
+      >
+        <text class="map-tab-name">{{item.name}}</text>
+        <text class="map-tab-count">{{item.count}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- Floating zoom stack safely below the WeChat capsule -->
+  <view wx:if="{{!loading && !loadError && sheet !== 'none'}}" class="zoom-dock glass" style="top:{{hudTop}}px;">
+    <view class="zoom-btn" hover-class="is-tap" bindtap="onZoomIn">
+      <image class="zoom-ico" src="{{ui.plus}}" mode="aspectFit" />
+    </view>
+    <view class="zoom-sep" />
+    <view class="zoom-btn" hover-class="is-tap" bindtap="onZoomOut">
+      <image class="zoom-ico" src="{{ui.minus}}" mode="aspectFit" />
+    </view>
+    <view class="zoom-sep" />
+    <view class="zoom-btn" hover-class="is-tap" bindtap="onZoomFit">
+      <image class="zoom-ico" src="{{ui.fit}}" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- 收起态底部入口改由 Canvas 内控件绘制（_drawOverlayControls）；
+       原生 Canvas 置顶时普通 view 浮层会被盖住却仍收事件，避免同一次点击双触发 -->
+
+  <!-- Layers & Search bottom sheet -->
+  <view
+    wx:if="{{sheet === 'layers'}}"
+    class="sheet glass sheet-lg"
+    style="padding-bottom:{{safeBottom}}px;"
+    catchtouchmove="noop"
+  >
+    <view
+      class="sheet-grip-zone"
+      bindtap="onCloseSheet"
+      bindtouchstart="onSheetHandleTouchStart"
+      bindtouchend="onSheetHandleTouchEnd"
+    >
+      <view class="sheet-grip" />
+    </view>
+    <view class="sheet-head-col">
+      <view class="sheet-title-row">
+        <text class="kicker">归环 · 互动地图</text>
+        <view class="icon-btn" hover-class="is-tap" bindtap="onCloseSheet">
+          <image class="btn-ico" src="{{ui.close}}" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="search-box">
+        <image class="search-ico" src="{{ui.search}}" mode="aspectFit" />
+        <input
+          class="search-input"
+          value="{{query}}"
+          focus="{{searchFocus}}"
+          confirm-type="search"
+          placeholder="搜索地点、书名、人物或台词"
+          placeholder-class="search-ph"
+          bindinput="onSearchInput"
+          bindconfirm="onSearchConfirm"
+        />
+        <view wx:if="{{query}}" class="search-clear" bindtap="onClearSearch">
+          <image class="search-clear-ico" src="{{ui.close}}" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+
+    <scroll-view class="sheet-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <!-- Search results -->
+      <block wx:if="{{query}}">
+        <view wx:if="{{!results.length}}" class="empty">没有与「{{query}}」匹配的条目</view>
+        <block wx:else>
+          <view class="results-head">
+            {{resultsTotal}} 条结果{{resultsCapped ? '，显示前 ' + results.length + ' 条' : ''}}
+          </view>
+          <view class="results-list">
+            <view
+              wx:for="{{results}}"
+              wx:key="id"
+              class="result-row"
+              hover-class="is-tap"
+              data-id="{{item.id}}"
+              bindtap="onPickSearchResult"
+            >
+              <view class="chip chip-md">
+                <view wx:if="{{item.chip.kind === 'svg'}}" class="disc disc-ink">
+                  <image class="disc-inner-glyph" src="{{item.chip.src}}" mode="aspectFit" />
+                </view>
+                <view wx:elif="{{item.chip.kind === 'glyph'}}" class="disc disc-ink">
+                  <image class="disc-inner-glyph" src="{{item.chip.src}}" webp mode="aspectFit" />
+                </view>
+                <view wx:elif="{{item.chip.kind === 'item'}}" class="disc disc-paper">
+                  <image class="disc-inner-item" src="{{item.chip.src}}" webp mode="aspectFit" />
+                </view>
+                <view wx:elif="{{item.chip.kind === 'head'}}" class="disc disc-head">
+                  <image class="disc-inner-head" src="{{item.chip.src}}" webp mode="aspectFill" />
+                </view>
+                <view wx:elif="{{item.chip.kind === 'frame'}}" class="frame-chip">
+                  <image class="frame-bg" src="{{item.chip.src}}" webp mode="aspectFit" />
+                  <image class="frame-head" src="{{item.chip.head}}" webp mode="aspectFill" />
+                </view>
+                <image wx:else class="badge-chip" src="{{item.chip.src}}" webp mode="aspectFit" />
+              </view>
+              <view class="result-main">
+                <view class="result-title-line">
+                  <text class="result-title">{{item.title}}</text>
+                  <text wx:if="{{item.found}}" class="tag-found">已找到</text>
+                </view>
+                <text class="result-meta">{{item.meta}}</text>
+                <view wx:if="{{item.snip.length}}" class="result-snip">
+                  <text
+                    wx:for="{{item.snip}}"
+                    wx:for-item="seg"
+                    wx:key="index"
+                    class="{{seg.hit ? 'mark' : ''}}"
+                  >{{seg.text}}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </block>
+      </block>
+
+      <!-- Category groups -->
+      <block wx:else>
+        <view wx:for="{{groups}}" wx:key="key" class="grp">
+          <view class="grp-head">
+            <view class="grp-title" data-group="{{item.key}}" bindtap="onToggleGroup">
+              <text class="grp-name">{{item.name}}</text>
+              <text class="grp-count">{{item.onCount}}/{{item.totalCount}}</text>
+              <image class="grp-chev {{item.collapsed ? 'is-collapsed' : ''}}" src="{{ui.chevron}}" mode="aspectFit" />
+            </view>
+            <view
+              class="grp-bulk"
+              hover-class="is-tap"
+              data-group="{{item.key}}"
+              data-on="{{item.allOn ? '0' : '1'}}"
+              bindtap="onBulkGroup"
+            >{{item.allOn ? '全部隐藏' : '全部显示'}}</view>
+          </view>
+
+          <view wx:if="{{!item.collapsed && item.grid}}" class="tiles-grid">
+            <view
+              wx:for="{{item.items}}"
+              wx:for-item="cat"
+              wx:key="key"
+              class="tile {{cat.on ? 'is-on' : ''}}"
+              hover-class="is-tap"
+              data-cat="{{cat.key}}"
+              bindtap="onToggleCat"
+            >
+              <view class="chip chip-lg {{cat.on ? '' : 'is-dim'}}">
+                <view wx:if="{{cat.chip.kind === 'svg'}}" class="disc disc-ink">
+                  <image class="disc-inner-glyph" src="{{cat.chip.src}}" mode="aspectFit" />
+                </view>
+                <view wx:elif="{{cat.chip.kind === 'item'}}" class="disc disc-paper">
+                  <image class="disc-inner-item" src="{{cat.chip.src}}" webp mode="aspectFit" />
+                </view>
+                <view wx:elif="{{cat.chip.kind === 'head'}}" class="disc disc-head">
+                  <image class="disc-inner-head" src="{{cat.chip.src}}" webp mode="aspectFill" />
+                </view>
+                <image wx:else class="badge-chip" src="{{cat.chip.src}}" webp mode="aspectFit" />
+              </view>
+              <text class="tile-name">{{cat.name}}</text>
+              <text class="tile-count">
+                <text wx:if="{{cat.found}}" class="num-cyan">{{cat.found}}</text>{{cat.found ? '/' : ''}}{{cat.total}}
+              </text>
+            </view>
+          </view>
+
+          <view wx:elif="{{!item.collapsed}}" class="cats-list">
+            <view wx:for="{{item.items}}" wx:for-item="cat" wx:key="key" class="cat-row">
+              <view
+                class="cat-btn {{cat.on ? 'is-on' : ''}}"
+                hover-class="is-tap"
+                data-cat="{{cat.key}}"
+                bindtap="onToggleCat"
+              >
+                <view class="chip chip-md {{cat.on ? '' : 'is-dim'}}">
+                  <view wx:if="{{cat.chip.kind === 'svg'}}" class="disc disc-ink">
+                    <image class="disc-inner-glyph" src="{{cat.chip.src}}" mode="aspectFit" />
+                  </view>
+                  <view wx:elif="{{cat.chip.kind === 'glyph'}}" class="disc disc-ink">
+                    <image class="disc-inner-glyph" src="{{cat.chip.src}}" webp mode="aspectFit" />
+                  </view>
+                  <view wx:elif="{{cat.chip.kind === 'item'}}" class="disc disc-paper">
+                    <image class="disc-inner-item" src="{{cat.chip.src}}" webp mode="aspectFit" />
+                  </view>
+                  <image wx:else class="badge-chip" src="{{cat.chip.src}}" webp mode="aspectFit" />
+                </view>
+                <text class="cat-name">{{cat.name}}</text>
+                <text class="cat-count">
+                  <text wx:if="{{cat.found}}" class="num-cyan">{{cat.found}}</text>{{cat.found ? '/' : ''}}{{cat.total}}
+                </text>
+              </view>
+              <view
+                class="cat-list-btn"
+                hover-class="is-tap"
+                data-cat="{{cat.key}}"
+                bindtap="onOpenCatList"
+              >
+                <image class="cat-list-ico" src="{{ui.list}}" mode="aspectFit" />
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <view class="sheet-foot-block">
+        <view class="foot-controls">
+          <text class="foot-found">当前地图已标记 {{foundHere}} 处</text>
+          <view class="switch-btn" bindtap="onToggleHideFound">
+            <view class="switch-track {{hideFound ? 'is-on' : ''}}">
+              <view class="switch-thumb" />
+            </view>
+            <text class="foot-link">隐藏已标记</text>
+          </view>
+          <text wx:if="{{foundTotal}}" class="foot-link foot-danger" bindtap="onResetFound">
+            {{foundTotal > foundHere ? '清除全部标记' : '清除标记'}}
+          </text>
+          <text class="foot-link" bindtap="onRestoreDefaults">恢复默认图层</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- Overlapping marker stack picker -->
+  <view
+    wx:if="{{sheet === 'stack' && stackView}}"
+    class="sheet glass sheet-md"
+    style="padding-bottom:{{safeBottom}}px;"
+    catchtouchmove="noop"
+  >
+    <view
+      class="sheet-grip-zone"
+      bindtap="onCloseSheet"
+      bindtouchstart="onSheetHandleTouchStart"
+      bindtouchend="onSheetHandleTouchEnd"
+    >
+      <view class="sheet-grip" />
+    </view>
+    <view class="drawer-head">
+      <view class="drawer-cat">
+        <text class="drawer-cat-name">重合点位</text>
+        <text class="drawer-cat-en">STACK · {{stackView.count}}</text>
+      </view>
+      <view class="icon-btn" hover-class="is-tap" bindtap="onCloseSheet">
+        <image class="btn-ico" src="{{ui.close}}" mode="aspectFit" />
+      </view>
+    </view>
+    <scroll-view class="sheet-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <view class="drawer-pad">
+      <text class="drawer-title">此处有 {{stackView.count}} 处点位</text>
+      <text class="drawer-sub">{{stackView.hint}}</text>
+      <view class="stack-list">
+        <view
+          wx:for="{{stackView.items}}"
+          wx:key="id"
+          class="stack-item"
+          hover-class="is-tap"
+          data-id="{{item.id}}"
+          bindtap="onPickStackPoint"
+        >
+          <view class="chip chip-md">
+            <view wx:if="{{item.chip.kind === 'svg'}}" class="disc disc-ink">
+              <image class="disc-inner-glyph" src="{{item.chip.src}}" mode="aspectFit" />
+            </view>
+            <view wx:elif="{{item.chip.kind === 'glyph'}}" class="disc disc-ink">
+              <image class="disc-inner-glyph" src="{{item.chip.src}}" webp mode="aspectFit" />
+            </view>
+            <view wx:elif="{{item.chip.kind === 'item'}}" class="disc disc-paper">
+              <image class="disc-inner-item" src="{{item.chip.src}}" webp mode="aspectFit" />
+            </view>
+            <view wx:elif="{{item.chip.kind === 'head'}}" class="disc disc-head">
+              <image class="disc-inner-head" src="{{item.chip.src}}" webp mode="aspectFill" />
+            </view>
+            <view wx:elif="{{item.chip.kind === 'frame'}}" class="frame-chip">
+              <image class="frame-bg" src="{{item.chip.src}}" webp mode="aspectFit" />
+              <image class="frame-head" src="{{item.chip.head}}" webp mode="aspectFill" />
+            </view>
+            <image wx:else class="badge-chip" src="{{item.chip.src}}" webp mode="aspectFit" />
+          </view>
+          <view class="result-main">
+            <text class="result-title">{{item.title}}</text>
+            <text wx:if="{{item.meta}}" class="result-meta">{{item.meta}}</text>
+          </view>
+          <text wx:if="{{item.found}}" class="tag-found">已找到</text>
+        </view>
+      </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- Category index drawer -->
+  <view
+    wx:if="{{sheet === 'list' && listView}}"
+    class="sheet glass sheet-lg"
+    style="padding-bottom:{{safeBottom}}px;"
+    catchtouchmove="noop"
+  >
+    <view
+      class="sheet-grip-zone"
+      bindtap="onCloseSheet"
+      bindtouchstart="onSheetHandleTouchStart"
+      bindtouchend="onSheetHandleTouchEnd"
+    >
+      <view class="sheet-grip" />
+    </view>
+    <view class="drawer-head">
+      <view class="icon-btn" hover-class="is-tap" bindtap="onBackToLayers">
+        <image class="btn-ico" src="{{ui.prev}}" mode="aspectFit" />
+      </view>
+      <view class="drawer-cat">
+        <view class="chip chip-sm">
+          <view wx:if="{{listView.chip.kind === 'svg'}}" class="disc disc-ink">
+            <image class="disc-inner-glyph" src="{{listView.chip.src}}" mode="aspectFit" />
+          </view>
+          <view wx:elif="{{listView.chip.kind === 'glyph'}}" class="disc disc-ink">
+            <image class="disc-inner-glyph" src="{{listView.chip.src}}" webp mode="aspectFit" />
+          </view>
+          <view wx:elif="{{listView.chip.kind === 'item'}}" class="disc disc-paper">
+            <image class="disc-inner-item" src="{{listView.chip.src}}" webp mode="aspectFit" />
+          </view>
+          <image wx:else class="badge-chip" src="{{listView.chip.src}}" webp mode="aspectFit" />
+        </view>
+        <text class="drawer-cat-name">{{listView.name}}</text>
+        <text wx:if="{{listView.en}}" class="drawer-cat-en">{{listView.en}}</text>
+      </view>
+      <view class="icon-btn" hover-class="is-tap" bindtap="onCloseSheet">
+        <image class="btn-ico" src="{{ui.close}}" mode="aspectFit" />
+      </view>
+    </view>
+
+    <scroll-view class="sheet-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <view class="drawer-pad">
+      <view class="list-head-line">
+        <text class="drawer-title">{{listView.name}}</text>
+        <text class="list-count">{{listView.countText}}</text>
+      </view>
+      <view wx:if="{{listView.desc.length}}" class="section">
+        <view class="quote-box">
+          <text wx:for="{{listView.desc}}" wx:key="index" class="quote-para">{{item}}</text>
+        </view>
+      </view>
+      <text wx:if="{{listView.note}}" class="note">{{listView.note}}</text>
+      <view wx:for="{{listView.sections}}" wx:key="index" class="list-sec">
+        <view wx:if="{{item.region}}" class="list-region">
+          <text>{{item.region}}</text>
+          <text class="list-region-num">{{item.count}}</text>
+        </view>
+        <view
+          wx:for="{{item.items}}"
+          wx:for-item="pt"
+          wx:key="id"
+          class="list-item"
+          hover-class="is-tap"
+          data-id="{{pt.id}}"
+          bindtap="onPickListPoint"
+        >
+          <text class="li-title">{{pt.title}}</text>
+          <text wx:if="{{pt.sub}}" class="li-sub">{{pt.sub}}</text>
+          <text wx:if="{{pt.found}}" class="tag-found">已找到</text>
+        </view>
+      </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- Point detail drawer (tap or drag grip to switch half / full height) -->
+  <view
+    wx:if="{{sheet === 'point' && pointView}}"
+    class="sheet glass {{sheetTall ? 'sheet-xl' : 'sheet-md'}}"
+    style="padding-bottom:{{safeBottom}}px;"
+    catchtouchmove="noop"
+  >
+    <view
+      class="sheet-grip-zone"
+      bindtap="onToggleSheetTall"
+      bindtouchstart="onSheetHandleTouchStart"
+      bindtouchend="onSheetHandleTouchEnd"
+    >
+      <view class="sheet-grip" />
+    </view>
+    <view class="drawer-head">
+      <view wx:if="{{pointView.hasBackStack}}" class="icon-btn" hover-class="is-tap" bindtap="onBackToStack">
+        <image class="btn-ico" src="{{ui.prev}}" mode="aspectFit" />
+      </view>
+      <view class="drawer-cat">
+        <view class="chip chip-sm">
+          <view wx:if="{{pointView.chip.kind === 'svg'}}" class="disc disc-ink">
+            <image class="disc-inner-glyph" src="{{pointView.chip.src}}" mode="aspectFit" />
+          </view>
+          <view wx:elif="{{pointView.chip.kind === 'glyph'}}" class="disc disc-ink">
+            <image class="disc-inner-glyph" src="{{pointView.chip.src}}" webp mode="aspectFit" />
+          </view>
+          <view wx:elif="{{pointView.chip.kind === 'item'}}" class="disc disc-paper">
+            <image class="disc-inner-item" src="{{pointView.chip.src}}" webp mode="aspectFit" />
+          </view>
+          <view wx:elif="{{pointView.chip.kind === 'head'}}" class="disc disc-head">
+            <image class="disc-inner-head" src="{{pointView.chip.src}}" webp mode="aspectFill" />
+          </view>
+          <view wx:elif="{{pointView.chip.kind === 'frame'}}" class="frame-chip">
+            <image class="frame-bg" src="{{pointView.chip.src}}" webp mode="aspectFit" />
+            <image class="frame-head" src="{{pointView.chip.head}}" webp mode="aspectFill" />
+          </view>
+          <image wx:else class="badge-chip" src="{{pointView.chip.src}}" webp mode="aspectFit" />
+        </view>
+        <text class="drawer-cat-name">{{pointView.catName}}</text>
+        <text wx:if="{{pointView.catEn}}" class="drawer-cat-en">{{pointView.catEn}}</text>
+      </view>
+      <view class="icon-btn" hover-class="is-tap" bindtap="onLocatePoint">
+        <image class="btn-ico" src="{{ui.locate}}" mode="aspectFit" />
+      </view>
+      <button class="icon-btn" hover-class="is-tap" open-type="share">
+        <image class="btn-ico" src="{{ui.share}}" mode="aspectFit" />
+      </button>
+      <view class="icon-btn" hover-class="is-tap" bindtap="onCloseSheet">
+        <image class="btn-ico" src="{{ui.close}}" mode="aspectFit" />
+      </view>
+    </view>
+
+    <scroll-view class="sheet-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <view class="drawer-pad">
+      <text class="drawer-title" user-select>{{pointView.title}}</text>
+      <text wx:if="{{pointView.en}}" class="drawer-en">{{pointView.en}}</text>
+      <text wx:if="{{pointView.sub}}" class="drawer-sub">{{pointView.sub}}</text>
+
+      <view class="facts-card">
+        <view wx:for="{{pointView.facts}}" wx:key="label" class="fact-row">
+          <text class="fact-k">{{item.label}}</text>
+          <view class="fact-v">
+            <text class="{{item.copy ? 'mono' : ''}}" user-select>{{item.value}}</text>
+            <view wx:if="{{item.copy}}" class="copy-btn" hover-class="is-tap" bindtap="onCopyCoords">
+              <image class="copy-ico" src="{{ui.copy}}" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{pointView.showPortraitSlot && pointView.portraitLong}}" class="section">
+        <view class="portrait-banner">
+          <view class="portrait-wrap">
+            <image wx:if="{{pointView.portraitSrc}}" class="portrait-img" src="{{pointView.portraitSrc}}" webp mode="aspectFill" />
+          </view>
+          <view class="portrait-caption">
+            <text class="portrait-name">{{pointView.title}}</text>
+            <text class="portrait-hint">{{pointView.sub ? pointView.sub : '人物设定原文'}}</text>
+          </view>
+        </view>
+        <text wx:for="{{pointView.body}}" wx:key="index" class="body-para" user-select>{{item}}</text>
+      </view>
+      <view wx:elif="{{pointView.showPortraitSlot}}" class="section portrait-row">
+        <view class="portrait-wrap">
+          <image wx:if="{{pointView.portraitSrc}}" class="portrait-img" src="{{pointView.portraitSrc}}" webp mode="aspectFill" />
+        </view>
+        <view class="portrait-body">
+          <text wx:for="{{pointView.body}}" wx:key="index" class="body-para" user-select>{{item}}</text>
+        </view>
+      </view>
+      <view wx:elif="{{pointView.body.length}}" class="section">
+        <text wx:for="{{pointView.body}}" wx:key="index" class="body-para" user-select>{{item}}</text>
+      </view>
+
+      <view wx:if="{{pointView.textBlock && pointView.textBlock.mode === 'prose'}}" class="section">
+        <text class="sec-label">{{pointView.textBlock.heading}}</text>
+        <view class="prose-card">
+          <text wx:if="{{pointView.textBlock.author}}" class="prose-author">{{pointView.textBlock.author}}</text>
+          <text
+            wx:for="{{pointView.textBlock.paragraphs}}"
+            wx:key="index"
+            class="prose-para"
+            user-select
+          >{{item}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{pointView.textBlock && pointView.textBlock.mode === 'lines'}}" class="section">
+        <text class="sec-label">{{pointView.textBlock.heading}}</text>
+        <view class="lines-list">
+          <view wx:for="{{pointView.textBlock.lines}}" wx:key="index" class="line-item">
+            <text wx:if="{{item.who}}" class="line-who">{{item.who}}</text>
+            <text class="line-say" user-select>{{item.say}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{pointView.rewards.length}}" class="section">
+        <text class="sec-label">奖励</text>
+        <view class="rewards-grid">
+          <view wx:for="{{pointView.rewards}}" wx:key="index" class="reward-card">
+            <image wx:if="{{item.icon}}" class="reward-img" src="{{item.icon}}" webp mode="aspectFit" />
+            <text class="reward-name">{{item.name}}</text>
+            <text class="reward-num">×{{item.count}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{pointView.descParas.length}}" class="section">
+        <text class="sec-label">{{pointView.descLabel}}</text>
+        <view class="quote-box">
+          <text wx:for="{{pointView.descParas}}" wx:key="index" class="quote-para" user-select>{{item}}</text>
+        </view>
+      </view>
+
+      <text wx:if="{{pointView.note}}" class="note">{{pointView.note}}</text>
+
+      <view wx:if="{{pointView.meta.length}}" class="section">
+        <text class="sec-label">信息</text>
+        <view class="meta-list">
+          <view wx:for="{{pointView.meta}}" wx:key="label" class="meta-row">
+            <text class="meta-k">{{item.label}}</text>
+            <text class="meta-v" user-select>{{item.value}}</text>
+          </view>
+        </view>
+      </view>
+      </view>
+    </scroll-view>
+
+    <view class="drawer-foot">
+      <view
+        class="found-btn {{pointView.found ? 'is-on' : ''}}"
+        hover-class="is-tap"
+        bindtap="onToggleFound"
+      >
+        <image class="found-ico" src="{{pointView.found ? ui.checkCyan : ui.checkInk}}" mode="aspectFit" />
+        <text>{{pointView.found ? '已找到' : '标记为已找到'}}</text>
+      </view>
+      <view class="stepper">
+        <view
+          class="icon-btn {{pointView.canStep ? '' : 'is-disabled'}}"
+          data-dir="-1"
+          bindtap="onStepSibling"
+        >
+          <image class="btn-ico" src="{{ui.prev}}" mode="aspectFit" />
+        </view>
+        <text class="step-text">{{pointView.stepText}}</text>
+        <view
+          class="icon-btn {{pointView.canStep ? '' : 'is-disabled'}}"
+          data-dir="1"
+          bindtap="onStepSibling"
+        >
+          <image class="btn-ico" src="{{ui.next}}" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Boot overlay -->
+  <view wx:if="{{loading || loadError}}" class="boot-mask">
+    <text class="boot-kicker">归环 · 互动地图</text>
+    <text wx:if="{{loading}}" class="boot-msg">正在载入地图数据…</text>
+    <block wx:else>
+      <text class="boot-err">{{loadError}}</text>
+      <view class="retry-btn" bindtap="onRetryBoot">重新加载</view>
+    </block>
+  </view>
+</view>

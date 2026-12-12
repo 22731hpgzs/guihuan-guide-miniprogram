@@ -3,6 +3,8 @@ const util = require('../../../utils/util.js')
 const CONFIG = require('../../../utils/config.js')
 const MOCK = require('../../../utils/mock.js')
 const storage = require('../../../utils/storage.js')
+// 互动地图开关闸口：独立隔离模块，入口处前置检查，默认放行
+const MAP_GATE = require('../../../utils/map-gate.js')
 
 // 本地兜底读写：仅在云函数不可用时使用（记录本机真实行为）
 function getLocalStats(id) {
@@ -163,9 +165,9 @@ Page({
     this.setData({ shareVisible: false })
   },
 
-  // 关联互动地图（基础版：示意数据）
+  // 关联互动地图：后台开关关闭时点此只弹窗、不跳页
   goMap() {
-    wx.navigateTo({ url: '/packageA/pages/map/index' })
+    MAP_GATE.enterMapPage({ callCloud: util.callCloud })
   },
 
   goBack() {

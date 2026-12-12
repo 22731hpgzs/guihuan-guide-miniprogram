@@ -3,6 +3,8 @@ const util = require('../../utils/util.js')
 const CONFIG = require('../../utils/config.js')
 const MOCK = require('../../utils/mock.js')
 const storage = require('../../utils/storage.js')
+// 互动地图开关闸口：独立隔离模块，入口处前置检查，默认放行
+const MAP_GATE = require('../../utils/map-gate.js')
 
 Page({
   data: {
@@ -493,8 +495,9 @@ Page({
   },
 
   // 互动地图（基础版：示意数据，工具格已标注「测试服」）
+  // 后台开关关闭时点此只弹窗、不跳页（fail-open，异常照常放行）
   goMap() {
-    wx.navigateTo({ url: '/packageA/pages/map/index' })
+    MAP_GATE.enterMapPage({ callCloud: util.callCloud })
   },
 
   goTab(e) {

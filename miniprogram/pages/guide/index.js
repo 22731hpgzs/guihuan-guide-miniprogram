@@ -3,6 +3,8 @@ const util = require('../../utils/util.js')
 const CONFIG = require('../../utils/config.js')
 const MOCK = require('../../utils/mock.js')
 const storage = require('../../utils/storage.js')
+// 互动地图开关闸口：独立隔离模块，入口处前置检查，默认放行
+const MAP_GATE = require('../../utils/map-gate.js')
 
 // 分区标题：分区名本身已含「攻略」时不再重复追加（如「角色攻略」不应变成「角色攻略攻略」）
 function categoryTitle(name) {
@@ -162,9 +164,9 @@ Page({
 
   goCategory(e) {
     const cat = e.currentTarget.dataset.cat
-    // 地图探索是独立页面，不走分类筛选
+    // 地图探索是独立页面，不走分类筛选；关闭开关时弹窗提示、不进地图页
     if (cat === 'map') {
-      wx.navigateTo({ url: '/packageA/pages/map/index' })
+      MAP_GATE.enterMapPage({ callCloud: util.callCloud })
       return
     }
     // 三、战斗养成工具：暂时封禁，待数据填充后开放
@@ -182,9 +184,9 @@ Page({
     this.loadArticles()
   },
 
-  // 互动地图（基础版：示意数据）
+  // 互动地图：后台开关关闭时点此只弹窗、不跳页
   goMap() {
-    wx.navigateTo({ url: '/packageA/pages/map/index' })
+    MAP_GATE.enterMapPage({ callCloud: util.callCloud })
   },
 
   goArticle(e) {

@@ -1,8 +1,0 @@
-{
-  "navigationBarTitleText": "互动地图",
-  "navigationStyle": "custom",
-  "disableScroll": true,
-  "usingComponents": {
-    "nav-bar": "/components/nav-bar/index"
-  }
-}

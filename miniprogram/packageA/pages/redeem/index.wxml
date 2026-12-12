@@ -2,14 +2,14 @@
 <view class="page">
   <!-- 液态玻璃自定义导航栏 -->
   <nav-bar title="兑换码">
-    <view slot="right" class="sub-btn" hover-class="hl-tap" bindtap="subscribeNew">上新提醒</view>
+    <view slot="right" wx:if="{{subscribeReady}}" class="sub-btn" hover-class="hl-tap" bindtap="subscribeNew">上新提醒</view>
   </nav-bar>
 
   <!-- 任务28：全局状态（加载动画 / 空状态 / 网络异常重试） -->
   <status-view
     status="{{status}}"
     text="暂无兑换码"
-    subText="新兑换码上线后会第一时间推送提醒"
+    subText="{{subscribeReady ? '新兑换码上线后会第一时间推送提醒' : '新兑换码上线后会同步更新到这里'}}"
     loadingText="正在加载兑换码…"
     bind:retry="onStatusRetry"
   ></status-view>

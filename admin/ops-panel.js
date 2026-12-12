@@ -13,6 +13,43 @@
     el.textContent = t || '';
     el.className = 'ops-msg ' + (ok === false ? 'err' : 'ok');
   }
+  /**
+   * 新增兑换码后的订阅推送结果文案。
+   * feedback.pushRedeemNotify 返回 stats：
+   *   { template, total, success, fail, unauthorized, reason }
+   * admin-api 已剥掉 { code, data } 信封；调用层异常时回传 { error } 或 { skipped }。
+   * 旧实现只看 success，把「0 人订阅」「模板未配置」「发送失败」一律说成
+   * 「已按配置降级」，会让运营误判推送链路坏了。这里按状态如实区分。
+   */
+  function redeemPushTail(push) {
+    if (!push) return '（未返回订阅推送结果）';
+    if (push.error) return '，订阅推送失败：' + push.error;
+    if (push.skipped) return '（订阅推送未执行）';
+    var reason = String(push.reason || '');
+    if (reason) {
+      // 模板未配置属于「按配置跳过」，与「有订阅但发送失败」是两回事
+      if (/未配置|模板ID|subscribeTemplates/i.test(reason)) {
+        return '（订阅推送已跳过：未配置订阅消息模板，请联系维护者在云数据库 config 中配置）';
+      }
+      return '，订阅推送异常：' + reason;
+    }
+    var total = Number(push.total) || 0;
+    var ok = Number(push.success) || 0;
+    var bad = Number(push.fail) || 0;
+    var expired = Number(push.unauthorized) || 0;
+    if (total === 0) {
+      return '（当前没有订阅「上新提醒」的用户，本次未发送推送；玩家在小程序内授权后才会收到）';
+    }
+    if (ok > 0) {
+      return '，订阅推送成功 ' + ok + ' 条' +
+        (bad > 0 ? '，失败 ' + bad + ' 条' : '') + '（共 ' + total + ' 位订阅用户）';
+    }
+    if (bad > 0) {
+      return '，订阅推送发送失败 ' + bad + ' 条（共 ' + total + ' 位订阅用户' +
+        (expired > 0 ? '，其中 ' + expired + ' 人授权已过期/额度用完' : '') + '）';
+    }
+    return '（订阅推送未发送，共 ' + total + ' 位订阅用户）';
+  }
   function fmt(v) {
     if (v == null || v === '' || v === 0) return '-';
     var t = typeof v === 'number' ? v : Date.parse(v);
@@ -318,12 +355,7 @@
         source: d.source.value.trim(), expireTime: ts(d.expire.value)
       }).then(function (r) {
         var push = r && r.push;
-        var tail = push && push.error
-          ? '，订阅推送失败：' + push.error
-          : (push && push.success
-            ? '，订阅推送成功 ' + push.success + ' 条'
-            : '（订阅推送已按配置降级）');
-        msg('兑换码已添加' + tail);
+        msg('兑换码已添加' + redeemPushTail(push));
         S.formOpen = false; return refresh();
       }).catch(function (err) { msg((err && err.message) || err, false) });
       return;

@@ -202,7 +202,7 @@ details[open] summary { margin-bottom: 10px; }
 .bind-row select { min-width: 220px; }
 
 /* 顶部页签 */
-.tabs { display: flex; gap: 8px; padding: 6px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; }
 .tab {
   flex: 1; background: transparent; color: var(--caption);
   border: 1px solid transparent; border-radius: 10px;
@@ -331,6 +331,7 @@ details[open] summary { margin-bottom: 10px; }
     <button class="tab" data-tab="chars">角色词条<span class="tab-badge">唯一编辑入口</span></button>
     <button class="tab" data-tab="audit">数据体检<span class="tab-badge">查坏图 / 一键修</span></button>
     <button class="tab" data-tab="ops">运营管理<span class="tab-badge">兑换码 / 活动 / 工单</span></button>
+    <button class="tab" data-tab="map">互动地图<span class="tab-badge">资源类型 / 点位</span></button>
     <button class="tab" data-tab="admin">管理员<span class="tab-badge">账号 / 名单 / 审计</span></button>
     <button class="tab" data-tab="security">安全<span class="tab-badge">口令 / 会话 / 日志</span></button>
   </nav>
@@ -631,6 +632,7 @@ details[open] summary { margin-bottom: 10px; }
   </main>
 
   <main id="pane-ops" hidden></main>
+  <main id="pane-map" hidden></main>
   <main id="pane-admin" hidden></main>
 </div>
 
@@ -1239,11 +1241,13 @@ details[open] summary { margin-bottom: 10px; }
     $('pane-audit').hidden = name !== 'audit';
     $('pane-security').hidden = name !== 'security';
     $('pane-ops').hidden = name !== 'ops';
+    $('pane-map').hidden = name !== 'map';
     $('pane-admin').hidden = name !== 'admin';
     if (name === 'chars' && window.CharEditor) window.CharEditor.onShow();
     if (name === 'audit' && window.AuditPanel) window.AuditPanel.onShow();
     if (name === 'security' && window.SecurityPanel) window.SecurityPanel.onShow();
     if (name === 'ops' && window.OpsPanel) window.OpsPanel.onShow();
+    if (name === 'map' && window.MapPanel) window.MapPanel.onShow();
     if (name === 'admin' && window.AdminPanel) window.AdminPanel.onShow();
     if (name === 'images') refreshBindList();
   }
@@ -1507,6 +1511,7 @@ details[open] summary { margin-bottom: 10px; }
 <script src="audit-panel.js"></script>
 <script src="security-panel.js"></script>
 <script src="ops-panel.js"></script>
+<script src="map-panel.js"></script>
 <script src="admin-panel.js"></script>
 </body>
 </html>

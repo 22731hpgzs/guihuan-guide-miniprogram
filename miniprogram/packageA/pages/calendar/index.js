@@ -28,7 +28,9 @@ Page({
     // 选中的日期（0 = 未选择，展示整月；>0 = 仅展示该天条目）
     // 进入页面默认选中"今天"，直接展示当天安排，避免一进来就倒出整月全部日程
     selectedDay: 0,
-    refreshing: false
+    refreshing: false,
+    // 订阅模板未配置时隐藏「活动提醒」入口（与兑换码页同一套规则）
+    subscribeReady: !!((CONFIG.SUBSCRIBE_TEMPLATES || {}).activity)
   },
 
   onLoad() {
@@ -405,12 +407,8 @@ Page({
   subscribeActivity() {
     const tmplId = (CONFIG.SUBSCRIBE_TEMPLATES || {}).activity
     if (!tmplId) {
-      wx.showModal({
-        title: '暂未开启',
-        content: '订阅模板未配置：需在小程序后台申请订阅消息模板，并填入 utils/config.js 的 SUBSCRIBE_TEMPLATES.activity',
-        showCancel: false,
-        confirmColor: '#6951FF'
-      })
+      // 正常路径下入口已隐藏；只作防御性兜底，不暴露开发内部信息
+      wx.showToast({ title: '活动提醒暂未开放', icon: 'none' })
       return
     }
     util.track('activity_subscribe', {})

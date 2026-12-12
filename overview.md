@@ -38,7 +38,7 @@
 ### 上线前配置清单（详见 database/init.md 第七章）
 
 1. 云开发控制台建集合：redeem_codes / activities / subscribe_users / subscribe_push_log（+推荐索引）
-2. 小程序后台申请两个订阅消息模板，ID 同时填入 `utils/config.js SUBSCRIBE_TEMPLATES`  
+2. （2026-12-11 已完成）小程序后台申请两个订阅消息模板，ID 同时填入 `utils/config.js SUBSCRIBE_TEMPLATES`  
    与 `config` 集合 `subscribeTemplates` 字段（保持一致）
 3. 重新上传 feedback、resource-alert 云函数（后者需勾选「上传触发器」）
 4. 管理员配置沿用 config.adminOpenidList；活动数据可先经 feedback 云函数 addActivity 添加

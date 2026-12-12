@@ -399,6 +399,321 @@ module.exports = function createOps(ctx) {
       }
     }
 
+    // ==================== 互动地图（区域 / 资源类型 / 点位） ====================
+    // 字段沿用原地图契约（2026-12-12 起新地图改用 pkg-data 本地数据包，后台暂未接入渲染）：
+    //   1. 小程序要 regions / layers / markers 三路都有数据才用云端，否则整体降级到示意数据；
+    //   2. 侧边栏用 layer._id 与 marker.layerId 匹配，因此写入时令图层 _id === layerId；
+    //   3. login.getMapRegions / collect-map.getMarkers 只取 status:'published'，
+    //      且按 version 过滤（小程序传 CONFIG.GAME_VERSION，默认「预约阶段」）。
+    // 所有写操作都由本模块在 token 鉴权后执行，并写按人审计日志。
+    const MAP_REGION_COLL = 'map_regions'
+    const MAP_LAYER_COLL = 'map_layers'
+    const MAP_MARKER_COLL = 'map_markers'
+    const MAP_VERSION = '预约阶段'
+    const MAP_ID_RE = /^[A-Za-z0-9_-]{1,40}$/
+    const MAP_STATUSES = ['published', 'draft', 'deprecated']
+
+    function validMapId(v) { return MAP_ID_RE.test(str(v, 40)) }
+    function mapStatus(v) {
+      const s = str(v, 20)
+      return MAP_STATUSES.indexOf(s) >= 0 ? s : 'published'
+    }
+    function mapColor(v) {
+      const c = str(v, 20)
+      return /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#7BD3FF'
+    }
+
+    // doc(id).set 是 upsert：既能指定 _id（图层匹配需要），又能兜住「集合不存在」
+    async function mapUpsert(coll, id, data) {
+      const payload = Object.assign({}, data, { updateTime: db.serverDate() })
+      try {
+        return await db.collection(coll).doc(id).set({ data: payload })
+      } catch (e) {
+        if (!/not exist|not found|DATABASE_COLLECTION_NOT_EXIST/i.test(String(e && e.message))) throw e
+        await db.createCollection(coll).catch(function () {})
+        return await db.collection(coll).doc(id).set({ data: payload })
+      }
+    }
+    async function mapAdd(coll, data) {
+      return await addWithEnsure(coll, Object.assign({}, data, {
+        createTime: db.serverDate(), updateTime: db.serverDate()
+      }))
+    }
+    async function mapCount(query) {
+      try { const c = await query.count(); return Number((c && c.total) || 0) } catch (e) { return 0 }
+    }
+    // 保证至少有一个 published 区域：否则小程序三路缺一路，会一直显示示意数据
+    async function mapEnsureRegion(regionId) {
+      const rid = str(regionId, 40) || 'main'
+      const r = await safeGet(db.collection(MAP_REGION_COLL).where({ regionId: rid }).limit(1))
+      const found = (r.data || [])[0]
+      if (found) return found
+      await mapUpsert(MAP_REGION_COLL, rid, {
+        regionId: rid, name: '互动地图', version: MAP_VERSION, status: 'published',
+        worldSize: 512, sourceWorldSize: 0, image: '', sort: 0
+      })
+      return { _id: rid, regionId: rid, version: MAP_VERSION, sourceWorldSize: 0 }
+    }
+    function mapCoordMax(region) {
+      const src = region && num(region.sourceWorldSize) > 0 ? num(region.sourceWorldSize) : 512
+      return src
+    }
+
+    // ==================== 互动地图开关（独立隔离配置） ====================
+    // 隔离约定（不要破坏，否则会影响线上正式版）：
+    //   1. 只写独立集合 map_config / 文档 switch，绝不碰 config（口令、token、订阅模板）
+    //      也不碰 map_regions / map_layers / map_markers 点位数据；
+    //   2. 只新增 action，不修改任何现有 action 的一行逻辑；
+    //   3. 默认放行：文档不存在 / 集合不存在 / 读取失败 → enabled=true，
+    //      只有显式 enabled===false 才算关闭，绝不因配置故障把地图误关；
+    //   4. 本开关对「已发布的旧版小程序」不生效（旧包不读它），
+    //      需带 utils/map-gate.js 的新版本小程序发版后才会按开关显示维护页。
+    const MAP_SWITCH_COLL = 'map_config'
+    const MAP_SWITCH_ID = 'switch'
+    const MAP_SWITCH_NOTICE = '互动地图正在维护中，请稍后再来~'
+
+    function mapSwitchDefault() {
+      return { enabled: true, notice: MAP_SWITCH_NOTICE, exists: false, updatedAt: null, updatedBy: '' }
+    }
+    async function mapSwitchUpsert(data) {
+      const payload = Object.assign({}, data, { updateTime: db.serverDate() })
+      try {
+        return await db.collection(MAP_SWITCH_COLL).doc(MAP_SWITCH_ID).set({ data: payload })
+      } catch (e) {
+        if (!/not exist|not found|DATABASE_COLLECTION_NOT_EXIST|collection not exists/i.test(String(e && e.message))) throw e
+        await db.createCollection(MAP_SWITCH_COLL).catch(function () {})
+        return await db.collection(MAP_SWITCH_COLL).doc(MAP_SWITCH_ID).set({ data: payload })
+      }
+    }
+
+    // 后台读取当前开关（带 token 鉴权；失败一律按「开启」返回，不让后台误判为维护中）
+    if (action === 'opsMapSwitchGet') {
+      try {
+        const r = await db.collection(MAP_SWITCH_COLL).doc(MAP_SWITCH_ID).get()
+        const d = (r && r.data) || {}
+        return {
+          code: 0,
+          data: {
+            enabled: d.enabled !== false,
+            notice: str(d.notice, 120) || MAP_SWITCH_NOTICE,
+            exists: true,
+            updatedAt: d.updatedAt || null,
+            updatedBy: str(d.updatedBy, 40)
+          }
+        }
+      } catch (e) {
+        return { code: 0, data: mapSwitchDefault() }
+      }
+    }
+
+    // 后台开启 / 关闭（写操作，按人审计）
+    if (action === 'opsMapSwitchSet') {
+      const enabled = event.enabled !== false
+      const notice = str(event.notice, 120) || MAP_SWITCH_NOTICE
+      await mapSwitchUpsert({
+        enabled: enabled, notice: notice,
+        updatedAt: db.serverDate(), updatedBy: ident.username
+      })
+      await log('opsMapSwitchSet', MAP_SWITCH_ID,
+        (enabled ? '开启' : '关闭') + '互动地图；维护文案：' + notice)
+      return {
+        code: 0,
+        msg: enabled ? '互动地图已开启' : '互动地图已关闭（新版小程序将显示维护中）',
+        data: { enabled: enabled, notice: notice, exists: true, updatedBy: ident.username }
+      }
+    }
+
+    // ---------- 列表：一次性取回三路数据 + 统计 ----------
+    if (action === 'opsMapData') {
+      const [rg, ly, mk] = await Promise.all([
+        safeGet(db.collection(MAP_REGION_COLL).limit(100)),
+        safeGet(db.collection(MAP_LAYER_COLL).limit(200)),
+        safeGet(db.collection(MAP_MARKER_COLL).limit(500))
+      ])
+      const regions = (rg.data || []).filter(function (r) { return r.status !== 'archived' })
+        .sort(function (a, b) { return num(a.sort) - num(b.sort) })
+      const layers = (ly.data || []).slice()
+        .sort(function (a, b) { return num(a.sort) - num(b.sort) })
+      const markers = (mk.data || []).slice()
+        .sort(function (a, b) { return String(a.title || '').localeCompare(String(b.title || '')) })
+      const published = markers.filter(function (m) { return m.status === 'published' }).length
+      return {
+        code: 0,
+        data: {
+          regions: regions, layers: layers, markers: markers,
+          counts: { regions: regions.length, layers: layers.length, markers: markers.length, published: published },
+          needsBootstrap: regions.length === 0 || layers.length === 0,
+          defaultVersion: MAP_VERSION
+        }
+      }
+    }
+
+    // ---------- 一键初始化：默认区域 + 4 个示例资源类型 ----------
+    if (action === 'opsMapBootstrap') {
+      await mapEnsureRegion('main')
+      const samples = [
+        { layerId: 'l_resource', name: '采集物', icon: '✦', iconImage: '/images/map/icon-resource.png', color: '#5AE6FF', defaultVisible: true, sort: 1 },
+        { layerId: 'l_chest', name: '宝箱', icon: '▣', iconImage: '/images/map/icon-chest.png', color: '#E6D088', defaultVisible: true, sort: 2 },
+        { layerId: 'l_boss', name: '强敌', icon: '⚔', iconImage: '/images/map/icon-boss.png', color: '#FF6B6B', defaultVisible: true, sort: 3 },
+        { layerId: 'l_npc', name: 'NPC', icon: '◉', iconImage: '/images/map/icon-npc.png', color: '#A78BFA', defaultVisible: false, sort: 4 }
+      ]
+      let created = 0
+      for (const s of samples) {
+        const exist = await safeGet(db.collection(MAP_LAYER_COLL).where({ layerId: s.layerId }).limit(1))
+        if ((exist.data || []).length) continue
+        await mapUpsert(MAP_LAYER_COLL, s.layerId, s)
+        created++
+      }
+      await log('opsMapBootstrap', 'map', '初始化互动地图基础区域与资源类型，新增 ' + created + ' 个类型')
+      return { code: 0, msg: '已初始化基础区域与示例资源类型', data: { created: created } }
+    }
+
+    // ---------- 区域 ----------
+    if (action === 'opsMapRegionSave') {
+      const regionId = str(event.regionId, 40)
+      const name = str(event.name, 60)
+      if (!validMapId(regionId)) return { code: 400, msg: '区域标识只允许字母/数字/下划线/连字符（1-40 位）' }
+      if (!name) return { code: 400, msg: '请填写区域名称' }
+      const exist = await safeGet(db.collection(MAP_REGION_COLL).where({ regionId: regionId }).limit(1))
+      const isNew = !(exist.data || []).length
+      await mapUpsert(MAP_REGION_COLL, regionId, {
+        regionId: regionId, name: name,
+        version: str(event.version, 40) || MAP_VERSION,
+        status: mapStatus(event.status),
+        worldSize: num(event.worldSize) || 512,
+        sourceWorldSize: Math.max(0, num(event.sourceWorldSize)),
+        image: str(event.image, 400),
+        sort: num(event.sort)
+      })
+      await log('opsMapRegionSave', regionId, (isNew ? '新增' : '编辑') + '地图区域：' + name)
+      return { code: 0, msg: isNew ? '区域已添加' : '区域已更新', data: { regionId: regionId, isNew: isNew } }
+    }
+    if (action === 'opsMapRegionRemove') {
+      const regionId = str(event.regionId, 40)
+      if (!validMapId(regionId)) return { code: 400, msg: '缺少区域标识' }
+      const used = await mapCount(db.collection(MAP_MARKER_COLL).where({ regionId: regionId }))
+      // 软删：getMapRegions 只取 published，archived 后小程序自动不再加载
+      await db.collection(MAP_REGION_COLL).doc(regionId).update({ data: { status: 'archived', updateTime: db.serverDate() } }).catch(function () {})
+      await log('opsMapRegionRemove', regionId, '归档地图区域，关联点位 ' + used + ' 个')
+      return { code: 0, msg: '区域已归档', data: { usedCount: used } }
+    }
+
+    // ---------- 资源类型（图层）：可自主增删改 ----------
+    if (action === 'opsMapLayerSave') {
+      const layerId = str(event.layerId, 40)
+      const name = str(event.name, 40)
+      if (!validMapId(layerId)) return { code: 400, msg: '资源类型标识只允许字母/数字/下划线/连字符（1-40 位）' }
+      if (!name) return { code: 400, msg: '请填写资源类型名称' }
+      const exist = await safeGet(db.collection(MAP_LAYER_COLL).where({ layerId: layerId }).limit(1))
+      const isNew = !(exist.data || []).length
+      await mapUpsert(MAP_LAYER_COLL, layerId, {
+        layerId: layerId, name: name,
+        icon: str(event.icon, 8) || '✦',
+        // 真实图片图标：cloud:// fileID / https:// / 包内 /images/ 路径。
+        // 留空时小程序端会自动落到内置图标，字符只作为加载失败兜底。
+        iconImage: str(event.iconImage, 500),
+        color: mapColor(event.color),
+        defaultVisible: event.defaultVisible !== false,
+        sort: num(event.sort)
+      })
+      await log('opsMapLayerSave', layerId, (isNew ? '新增' : '编辑') + '资源类型：' + name)
+      return { code: 0, msg: isNew ? '资源类型已添加' : '资源类型已更新', data: { layerId: layerId, isNew: isNew } }
+    }
+    if (action === 'opsMapLayerRemove') {
+      const layerId = str(event.layerId, 40)
+      if (!validMapId(layerId)) return { code: 400, msg: '缺少资源类型标识' }
+      const usedCount = await mapCount(db.collection(MAP_MARKER_COLL).where({ layerId: layerId, status: 'published' }))
+      await db.collection(MAP_LAYER_COLL).doc(layerId).remove().catch(function () {})
+      await log('opsMapLayerRemove', layerId, '删除资源类型，关联已发布点位 ' + usedCount + ' 个')
+      return { code: 0, msg: '资源类型已删除', data: { usedCount: usedCount } }
+    }
+
+    // ---------- 点位：数量完全由后台增删改决定 ----------
+    if (action === 'opsMapMarkerSave') {
+      const regionId = str(event.regionId, 40) || 'main'
+      const layerId = str(event.layerId, 40)
+      const title = str(event.title, 60)
+      const id = str(event.id, 60)
+      if (!validMapId(layerId)) return { code: 400, msg: '请选择有效的资源类型' }
+      if (!title) return { code: 400, msg: '请填写点位名称' }
+      const layerRes = await safeGet(db.collection(MAP_LAYER_COLL).where({ layerId: layerId }).limit(1))
+      if (!(layerRes.data || []).length) return { code: 400, msg: '资源类型不存在，请先添加' }
+      const region = await mapEnsureRegion(regionId)
+      const max = mapCoordMax(region)
+      const x = Math.max(0, Math.min(max, num(event.x)))
+      const y = Math.max(0, Math.min(max, num(event.y)))
+      const payload = {
+        regionId: regionId, layerId: layerId, x: x, y: y,
+        title: title, desc: str(event.desc, 500),
+        // 单个点位可覆盖所属资源类型的图标，留空则由小程序按类型解析
+        iconImage: str(event.iconImage, 500),
+        isSpoiler: !!event.isSpoiler,
+        status: mapStatus(event.status),
+        version: str(event.version, 40) || MAP_VERSION,
+        contributor: ident.username
+      }
+      let savedId = id
+      if (id) {
+        try {
+          await db.collection(MAP_MARKER_COLL).doc(id).update({ data: Object.assign({}, payload, { updateTime: db.serverDate() }) })
+        } catch (e) {
+          if (/not exist|not found/i.test(String(e && e.message))) return { code: 404, msg: '点位不存在或已被删除' }
+          throw e
+        }
+      } else {
+        const r = await mapAdd(MAP_MARKER_COLL, payload)
+        savedId = (r && r._id) || ''
+      }
+      await log('opsMapMarkerSave', savedId || title, (id ? '编辑' : '新增') + '点位：' + title)
+      return { code: 0, msg: id ? '点位已更新' : '点位已添加', data: { id: savedId } }
+    }
+    if (action === 'opsMapMarkerRemove') {
+      const id = str(event.id, 60)
+      if (!id) return { code: 400, msg: '缺少点位 ID' }
+      // 软删：getMarkers 只取 published；与 init.md「deprecated 标记，不物理删除」一致
+      try {
+        await db.collection(MAP_MARKER_COLL).doc(id).update({ data: { status: 'deprecated', updateTime: db.serverDate() } })
+      } catch (e) {
+        if (/not exist|not found/i.test(String(e && e.message))) return { code: 404, msg: '点位不存在' }
+        throw e
+      }
+      await log('opsMapMarkerRemove', id, '下架点位')
+      return { code: 0, msg: '点位已下架' }
+    }
+    // 批量新增：一次生成 N 个待编辑点位，坐标按网格自动铺开，方便快速调整点位数量
+    if (action === 'opsMapMarkerBatch') {
+      const count = Math.max(1, Math.min(50, Math.floor(num(event.count)) || 1))
+      const regionId = str(event.regionId, 40) || 'main'
+      const layerId = str(event.layerId, 40)
+      if (!validMapId(layerId)) return { code: 400, msg: '请选择有效的资源类型' }
+      const layerRes = await safeGet(db.collection(MAP_LAYER_COLL).where({ layerId: layerId }).limit(1))
+      if (!(layerRes.data || []).length) return { code: 400, msg: '资源类型不存在，请先添加' }
+      const region = await mapEnsureRegion(regionId)
+      const max = mapCoordMax(region)
+      const version = str(event.version, 40) || MAP_VERSION
+      const iconImage = str(event.iconImage, 500)
+      const cols = Math.ceil(Math.sqrt(count))
+      const rows = Math.ceil(count / cols)
+      let added = 0
+      for (let i = 0; i < count; i++) {
+        const gx = ((i % cols) + 1) / (cols + 1)
+        const gy = (Math.floor(i / cols) + 1) / (rows + 1)
+        const doc = {
+          regionId: regionId, layerId: layerId,
+          x: Math.round(gx * max), y: Math.round(gy * max),
+          title: '新点位 ' + (i + 1), desc: '',
+          isSpoiler: false, status: 'published', version: version,
+          contributor: ident.username
+        }
+        // 批量创建也支持自定义图标：留空则不写字段，小程序自动回退到类型图标/内置图标
+        if (iconImage) doc.iconImage = iconImage
+        await mapAdd(MAP_MARKER_COLL, doc)
+        added++
+      }
+      await log('opsMapMarkerBatch', layerId, '批量新增 ' + added + ' 个点位')
+      return { code: 0, msg: '已批量新增 ' + added + ' 个点位', data: { added: added } }
+    }
+
     return null
   }
 }
